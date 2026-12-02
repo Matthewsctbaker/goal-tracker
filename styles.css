@@ -119,6 +119,13 @@ body::before {
   background: #111827; color: #fff; font-weight: 700; font-size: 14px;
 }
 @media (prefers-color-scheme: dark) { .btn-add { background: #2563eb; } }
+.btn-import {
+  padding: 9px 14px; border-radius: 10px; cursor: pointer; margin-right: 8px;
+  background: var(--card); color: var(--ink); border: 1px solid var(--line); font-weight: 700; font-size: 14px;
+}
+.import-text { min-height: 180px !important; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.import-err { color: var(--missed); font-size: 13px; margin-top: 6px; }
+.import-ok { color: var(--done); font-size: 13px; margin-top: 6px; }
 .seg {
   display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
 }

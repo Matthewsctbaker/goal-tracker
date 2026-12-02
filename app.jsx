@@ -102,6 +102,7 @@ function App({ user, onSignOut }) {
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
+  const [importing, setImporting] = useState(false);
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
   useEffect(() => { if (person !== "matthew" && section !== "12m") setSection("12m"); }, [person]);
@@ -164,6 +165,28 @@ function App({ user, onSignOut }) {
       }
       return { ...x, progress, status };
     }));
+  }
+  // Bulk import: append pasted goals to the current person + section, skipping any
+  // that already exist (same year, category and title), so re-importing is safe.
+  function importGoals(list) {
+    const key = (g) => [g.person, horizonOf(g), g.year || window.SEED_YEAR, g.category,
+      String(g.title).trim().toLowerCase()].join("|");
+    const have = new Set(goals.map(key));
+    const stamp = Date.now();
+    const add = [];
+    list.forEach((g, i) => {
+      const target = Math.max(0, Number(g.target) || 0);
+      const goal = {
+        person, horizon: goalSection, category: g.category, title: String(g.title).trim(),
+        note: g.note || "", year: Number(g.year) || year,
+        month: goalSection === "5y" ? 0 : (Number(g.month) || 1),
+        status: g.status || "planned", target, progress: 0,
+        id: "g-" + stamp + "-" + i + "-" + Math.floor(Math.random() * 1e4),
+      };
+      if (!have.has(key(goal))) { have.add(key(goal)); add.push(goal); }
+    });
+    if (add.length) setGoals((gs) => [...gs, ...add]);
+    return { added: add.length, skipped: list.length - add.length };
   }
   function removeGoal(id) { setGoals((gs) => gs.filter((x) => x.id !== id)); }
   function saveGoal(data) {
@@ -267,6 +290,7 @@ function App({ user, onSignOut }) {
           </button>
         ))}
         <span className="spacer" />
+        <button className="btn-import" onClick={() => setImporting(true)}>Import</button>
         <button className="btn-add" onClick={() => setEditing({ person, category: catFilter === "all" ? "personal" : catFilter, month: timelineMode === "year" ? 0 : 1, status: "planned", title: "", note: "", year, target: 0, progress: 0, horizon: goalSection })}>+ Add goal</button>
       </div>
 
@@ -287,6 +311,12 @@ function App({ user, onSignOut }) {
       {editing && (
         <GoalModal goal={editing} cats={cats} people={people}
           onSave={saveGoal} onDelete={removeGoal} onCancel={() => setEditing(null)} />
+      )}
+
+      {importing && (
+        <ImportModal cats={cats} horizon={goalSection}
+          personName={people.find((p) => p.id === person).name}
+          onImport={importGoals} onClose={() => setImporting(false)} />
       )}
 
       <p className="footnote">
@@ -501,6 +531,56 @@ function GoalModal({ goal, cats, people, onSave, onDelete, onCancel }) {
             onClick={() => onSave({ ...form, title: form.title.trim() })}>
             {isNew ? "Add" : "Save"}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Paste a JSON array of goals, e.g.
+//   [{"year":2027,"category":"personal","title":"Go to Japan"},
+//    {"year":2027,"category":"personal","title":"Read 12 Books","target":12}]
+// Optional fields: note, target, status, month (12-month goals only).
+function ImportModal({ cats, horizon, personName, onImport, onClose }) {
+  const [text, setText] = useState("");
+  const [result, setResult] = useState(null);
+  const catIds = cats.map((c) => c.id);
+
+  let list = null, error = "";
+  if (text.trim()) {
+    try {
+      const v = JSON.parse(text);
+      if (!Array.isArray(v)) error = "Expected a list: [ {...}, {...} ]";
+      else {
+        const bad = v.findIndex((g) => !g || !String(g.title || "").trim() || !catIds.includes(g.category));
+        if (bad >= 0) error = "Goal #" + (bad + 1) + " needs a title and a category (" + catIds.join(", ") + ").";
+        else list = v;
+      }
+    } catch (e) { error = "That isn't valid JSON — check for a missing comma or quote."; }
+  }
+
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h3>Import {horizon === "5y" ? "five-year" : "twelve-month"} goals for {personName}</h3>
+        {result ? (
+          <p>Added {result.added} goal{result.added === 1 ? "" : "s"}
+            {result.skipped ? " (" + result.skipped + " already existed and were skipped)" : ""}.</p>
+        ) : (
+          <div className="field">
+            <label>Paste goals (JSON list)</label>
+            <textarea className="import-text" value={text} onChange={(e) => setText(e.target.value)}
+              placeholder='[{"year": 2027, "category": "personal", "title": "Go to Japan"}]' />
+            {error && <div className="import-err">{error}</div>}
+            {list && <div className="import-ok">Ready to import {list.length} goal{list.length === 1 ? "" : "s"}.</div>}
+          </div>
+        )}
+        <div className="modal-actions">
+          <span className="spacer" />
+          <button onClick={onClose}>{result ? "Close" : "Cancel"}</button>
+          {!result && (
+            <button className="primary" disabled={!list} onClick={() => setResult(onImport(list))}>Import</button>
+          )}
         </div>
       </div>
     </div>

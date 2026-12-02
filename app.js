@@ -147,6 +147,7 @@ function App({
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
+  const [importing, setImporting] = useState(false);
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
   useEffect(() => {
@@ -215,6 +216,39 @@ function App({
         status
       };
     }));
+  }
+  // Bulk import: append pasted goals to the current person + section, skipping any
+  // that already exist (same year, category and title), so re-importing is safe.
+  function importGoals(list) {
+    const key = g => [g.person, horizonOf(g), g.year || window.SEED_YEAR, g.category, String(g.title).trim().toLowerCase()].join("|");
+    const have = new Set(goals.map(key));
+    const stamp = Date.now();
+    const add = [];
+    list.forEach((g, i) => {
+      const target = Math.max(0, Number(g.target) || 0);
+      const goal = {
+        person,
+        horizon: goalSection,
+        category: g.category,
+        title: String(g.title).trim(),
+        note: g.note || "",
+        year: Number(g.year) || year,
+        month: goalSection === "5y" ? 0 : Number(g.month) || 1,
+        status: g.status || "planned",
+        target,
+        progress: 0,
+        id: "g-" + stamp + "-" + i + "-" + Math.floor(Math.random() * 1e4)
+      };
+      if (!have.has(key(goal))) {
+        have.add(key(goal));
+        add.push(goal);
+      }
+    });
+    if (add.length) setGoals(gs => [...gs, ...add]);
+    return {
+      added: add.length,
+      skipped: list.length - add.length
+    };
   }
   function removeGoal(id) {
     setGoals(gs => gs.filter(x => x.id !== id));
@@ -397,6 +431,9 @@ function App({
   }), c.name)), /*#__PURE__*/React.createElement("span", {
     className: "spacer"
   }), /*#__PURE__*/React.createElement("button", {
+    className: "btn-import",
+    onClick: () => setImporting(true)
+  }, "Import"), /*#__PURE__*/React.createElement("button", {
     className: "btn-add",
     onClick: () => setEditing({
       person,
@@ -430,6 +467,12 @@ function App({
     onSave: saveGoal,
     onDelete: removeGoal,
     onCancel: () => setEditing(null)
+  }), importing && /*#__PURE__*/React.createElement(ImportModal, {
+    cats: cats,
+    horizon: goalSection,
+    personName: people.find(p => p.id === person).name,
+    onImport: importGoals,
+    onClose: () => setImporting(false)
   }), /*#__PURE__*/React.createElement("p", {
     className: "footnote"
   }, USE_FB ? "Synced to your private cloud — open it on any device signed in as you." : "Saved in this browser.", " Tap the status buttons to update a goal, or use the \u2212 / + steppers on goals that track a count."));
@@ -787,6 +830,63 @@ function GoalModal({
       title: form.title.trim()
     })
   }, isNew ? "Add" : "Save"))));
+}
+
+// Paste a JSON array of goals, e.g.
+//   [{"year":2027,"category":"personal","title":"Go to Japan"},
+//    {"year":2027,"category":"personal","title":"Read 12 Books","target":12}]
+// Optional fields: note, target, status, month (12-month goals only).
+function ImportModal({
+  cats,
+  horizon,
+  personName,
+  onImport,
+  onClose
+}) {
+  const [text, setText] = useState("");
+  const [result, setResult] = useState(null);
+  const catIds = cats.map(c => c.id);
+  let list = null,
+    error = "";
+  if (text.trim()) {
+    try {
+      const v = JSON.parse(text);
+      if (!Array.isArray(v)) error = "Expected a list: [ {...}, {...} ]";else {
+        const bad = v.findIndex(g => !g || !String(g.title || "").trim() || !catIds.includes(g.category));
+        if (bad >= 0) error = "Goal #" + (bad + 1) + " needs a title and a category (" + catIds.join(", ") + ").";else list = v;
+      }
+    } catch (e) {
+      error = "That isn't valid JSON — check for a missing comma or quote.";
+    }
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    className: "overlay",
+    onClick: onClose
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modal",
+    onClick: e => e.stopPropagation()
+  }, /*#__PURE__*/React.createElement("h3", null, "Import ", horizon === "5y" ? "five-year" : "twelve-month", " goals for ", personName), result ? /*#__PURE__*/React.createElement("p", null, "Added ", result.added, " goal", result.added === 1 ? "" : "s", result.skipped ? " (" + result.skipped + " already existed and were skipped)" : "", ".") : /*#__PURE__*/React.createElement("div", {
+    className: "field"
+  }, /*#__PURE__*/React.createElement("label", null, "Paste goals (JSON list)"), /*#__PURE__*/React.createElement("textarea", {
+    className: "import-text",
+    value: text,
+    onChange: e => setText(e.target.value),
+    placeholder: "[{\"year\": 2027, \"category\": \"personal\", \"title\": \"Go to Japan\"}]"
+  }), error && /*#__PURE__*/React.createElement("div", {
+    className: "import-err"
+  }, error), list && /*#__PURE__*/React.createElement("div", {
+    className: "import-ok"
+  }, "Ready to import ", list.length, " goal", list.length === 1 ? "" : "s", ".")), /*#__PURE__*/React.createElement("div", {
+    className: "modal-actions"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "spacer"
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: onClose
+  }, result ? "Close" : "Cancel"), !result && /*#__PURE__*/React.createElement("button", {
+    className: "primary",
+    disabled: !list,
+    onClick: () => setResult(onImport(list))
+  }, "Import"))));
 }
 function WhoAmI({
   content,
