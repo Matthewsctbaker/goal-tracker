@@ -22,26 +22,26 @@ if (USE_FB) {
 const goalsDoc = () => fbDb.collection("trackers").doc("main");
 
 // ---------- local cache ----------
-// The synced document is { goals: [...], whoami: {...}, whywork: {...} }.
+// The synced document is { goals: [...], whoami: {...}, whywork: {...}, quotes: {...} }.
 function loadLocalDoc() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
       return { goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
-               whoami: s.whoami || {}, whywork: s.whywork || {} };
+               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {} };
     }
   } catch (e) { /* ignore */ }
-  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {} };
+  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {} };
 }
 function saveLocalDoc(data) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, seedVersion: window.SEED_VERSION })); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, seedVersion: window.SEED_VERSION })); }
   catch (e) { /* ignore */ }
 }
 
 // ---------- store: Firestore when signed in, else localStorage ----------
 function useCloudDoc(user) {
-  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {} } : loadLocalDoc()));
+  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {} } : loadLocalDoc()));
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
   const ready = useRef(false);
@@ -56,11 +56,11 @@ function useCloudDoc(user) {
         if (snap.exists) {
           const d = snap.data();
           skipWrite.current = true;
-          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {} });
+          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {} });
           ready.current = true;
           setSync("synced");
         } else {
-          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, updatedAt: Date.now() });
+          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, updatedAt: Date.now() });
         }
       },
       () => setSync("offline")
@@ -76,7 +76,7 @@ function useCloudDoc(user) {
     if (!ready.current) return;
     setSync("saving");
     const t = setTimeout(() => {
-      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, updatedAt: Date.now() })
+      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, updatedAt: Date.now() })
         .then(() => setSync("synced"))
         .catch(() => setSync("offline"));
     }, 400);
@@ -219,11 +219,19 @@ function App({ user, onSignOut }) {
     return { ...d, whywork: { ...cur, [person]: { ...ex, [key]: value } } };
   });
 
+  const myQuotes = (data.quotes && Array.isArray(data.quotes[person])) ? data.quotes[person] : [];
+  const setMyQuotes = (updater) => setData((d) => {
+    const cur = d.quotes || {};
+    const list = Array.isArray(cur[person]) ? cur[person] : [];
+    return { ...d, quotes: { ...cur, [person]: updater(list) } };
+  });
+
   const SUBTABS = [
     { id: "12m", label: "Twelve Month Goals" },
     { id: "5y", label: "Five Year Goals" },
     { id: "whoami", label: "Who am I?" },
     { id: "work", label: "Why I work" },
+    { id: "quotes", label: "Quotes" },
   ];
 
   return (
@@ -269,6 +277,8 @@ function App({ user, onSignOut }) {
           name={people.find((p) => p.id === person).name} />
       ) : section === "work" ? (
         <WhyIWork content={window.WORK_CONTENT} answers={workAnswers} onChange={setWorkField} />
+      ) : section === "quotes" ? (
+        <Quotes quotes={myQuotes} setQuotes={setMyQuotes} />
       ) : (
       <React.Fragment>
       <div className="summary">
@@ -697,6 +707,61 @@ function WhyIWork({ content, answers, onChange }) {
           </div>
         ))}
       </section>
+    </div>
+  );
+}
+
+function Quotes({ quotes, setQuotes }) {
+  const blank = { text: "", author: "" };
+  const [form, setForm] = useState(blank);
+  const [editId, setEditId] = useState(null);
+  const canSave = form.text.trim().length > 0;
+
+  function save() {
+    if (!canSave) return;
+    const q = { text: form.text.trim(), author: form.author.trim() };
+    if (editId) setQuotes((list) => list.map((x) => (x.id === editId ? { ...x, ...q } : x)));
+    else setQuotes((list) => [{ ...q, id: "q-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), added: Date.now() }, ...list]);
+    setForm(blank); setEditId(null);
+  }
+  function edit(q) { setForm({ text: q.text, author: q.author || "" }); setEditId(q.id); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function remove(id) { if (confirm("Delete this quote?")) setQuotes((list) => list.filter((x) => x.id !== id)); }
+
+  return (
+    <div className="whoami quotes">
+      <div className="whoami-head">
+        <h2>Quotes</h2>
+        <p>Words worth keeping — the lines that shape how you think, work and live.</p>
+      </div>
+
+      <div className="q-form">
+        <textarea className="wa-input" value={form.text} placeholder="Type or paste a quote…"
+          onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
+        <div className="q-form-row">
+          <input className="wa-input q-author-input" value={form.author} placeholder="Who said it? (optional)"
+            onChange={(e) => setForm((f) => ({ ...f, author: e.target.value }))}
+            onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+          {editId && <button className="btn-import" onClick={() => { setForm(blank); setEditId(null); }}>Cancel</button>}
+          <button className="btn-add" disabled={!canSave} onClick={save}>{editId ? "Save" : "+ Add quote"}</button>
+        </div>
+      </div>
+
+      {quotes.length === 0 ? (
+        <div className="empty"><div className="big">💬</div><div>No quotes yet — add your first one above.</div></div>
+      ) : (
+        <div className="q-list">
+          {quotes.map((q) => (
+            <figure className={"q-card" + (q.id === editId ? " editing" : "")} key={q.id}>
+              <blockquote>“{q.text}”</blockquote>
+              {q.author && <figcaption>— {q.author}</figcaption>}
+              <div className="q-actions">
+                <button onClick={() => edit(q)}>Edit</button>
+                <button className="q-del" onClick={() => remove(q.id)}>Delete</button>
+              </div>
+            </figure>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

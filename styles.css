@@ -420,3 +420,18 @@ body::before {
 .ww-summary-list li { font-size: 14px; line-height: 1.5; }
 .ww-summary-compass { font-size: 14.5px; line-height: 1.55; font-style: italic; border-top: 1px dashed var(--line); padding-top: 12px; }
 .ww-summary-compass span { display: block; font-style: normal; font-weight: 800; color: var(--active); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+
+/* ---------- Quotes ---------- */
+.q-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.q-form-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.q-author-input { flex: 1; min-width: 180px; min-height: 0 !important; }
+.btn-add:disabled { opacity: .45; cursor: default; }
+.q-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.q-card { margin: 0; padding: 18px 18px 12px; border: 1px solid var(--line); border-left: 4px solid var(--active); border-radius: 12px; background: var(--card); display: flex; flex-direction: column; }
+.q-card.editing { border-color: var(--active); }
+.q-card blockquote { margin: 0; font-size: 16px; line-height: 1.5; font-style: italic; color: var(--ink); white-space: pre-wrap; }
+.q-card figcaption { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.q-actions { margin-top: auto; padding-top: 12px; display: flex; gap: 6px; justify-content: flex-end; }
+.q-actions button { border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.q-actions button:hover { color: var(--ink); background: var(--line); }
+.q-actions .q-del:hover { color: var(--missed); }

@@ -37,7 +37,7 @@ if (USE_FB) {
 const goalsDoc = () => fbDb.collection("trackers").doc("main");
 
 // ---------- local cache ----------
-// The synced document is { goals: [...], whoami: {...}, whywork: {...} }.
+// The synced document is { goals: [...], whoami: {...}, whywork: {...}, quotes: {...} }.
 function loadLocalDoc() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -46,14 +46,16 @@ function loadLocalDoc() {
       return {
         goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
         whoami: s.whoami || {},
-        whywork: s.whywork || {}
+        whywork: s.whywork || {},
+        quotes: s.quotes || {}
       };
     }
   } catch (e) {/* ignore */}
   return {
     goals: window.SEED_GOALS.slice(),
     whoami: {},
-    whywork: {}
+    whywork: {},
+    quotes: {}
   };
 }
 function saveLocalDoc(data) {
@@ -62,6 +64,7 @@ function saveLocalDoc(data) {
       goals: data.goals,
       whoami: data.whoami,
       whywork: data.whywork,
+      quotes: data.quotes,
       seedVersion: window.SEED_VERSION
     }));
   } catch (e) {/* ignore */}
@@ -72,7 +75,8 @@ function useCloudDoc(user) {
   const [data, setData] = useState(() => USE_FB ? {
     goals: [],
     whoami: {},
-    whywork: {}
+    whywork: {},
+    quotes: {}
   } : loadLocalDoc());
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
@@ -90,7 +94,8 @@ function useCloudDoc(user) {
         setData({
           goals: d.goals || [],
           whoami: d.whoami || {},
-          whywork: d.whywork || {}
+          whywork: d.whywork || {},
+          quotes: d.quotes || {}
         });
         ready.current = true;
         setSync("synced");
@@ -99,6 +104,7 @@ function useCloudDoc(user) {
           goals: loadLocalDoc().goals,
           whoami: {},
           whywork: {},
+          quotes: {},
           updatedAt: Date.now()
         });
       }
@@ -121,6 +127,7 @@ function useCloudDoc(user) {
         goals: data.goals,
         whoami: data.whoami,
         whywork: data.whywork,
+        quotes: data.quotes || {},
         updatedAt: Date.now()
       }).then(() => setSync("synced")).catch(() => setSync("offline"));
     }, 400);
@@ -309,6 +316,18 @@ function App({
       }
     };
   });
+  const myQuotes = data.quotes && Array.isArray(data.quotes[person]) ? data.quotes[person] : [];
+  const setMyQuotes = updater => setData(d => {
+    const cur = d.quotes || {};
+    const list = Array.isArray(cur[person]) ? cur[person] : [];
+    return {
+      ...d,
+      quotes: {
+        ...cur,
+        [person]: updater(list)
+      }
+    };
+  });
   const SUBTABS = [{
     id: "12m",
     label: "Twelve Month Goals"
@@ -321,6 +340,9 @@ function App({
   }, {
     id: "work",
     label: "Why I work"
+  }, {
+    id: "quotes",
+    label: "Quotes"
   }];
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("header", {
     className: "app-head"
@@ -372,6 +394,9 @@ function App({
     content: window.WORK_CONTENT,
     answers: workAnswers,
     onChange: setWorkField
+  }) : section === "quotes" ? /*#__PURE__*/React.createElement(Quotes, {
+    quotes: myQuotes,
+    setQuotes: setMyQuotes
   }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "summary"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1017,6 +1042,103 @@ function WhyIWork({
     className: "wb-chip",
     key: w
   }, w)))))));
+}
+function Quotes({
+  quotes,
+  setQuotes
+}) {
+  const blank = {
+    text: "",
+    author: ""
+  };
+  const [form, setForm] = useState(blank);
+  const [editId, setEditId] = useState(null);
+  const canSave = form.text.trim().length > 0;
+  function save() {
+    if (!canSave) return;
+    const q = {
+      text: form.text.trim(),
+      author: form.author.trim()
+    };
+    if (editId) setQuotes(list => list.map(x => x.id === editId ? {
+      ...x,
+      ...q
+    } : x));else setQuotes(list => [{
+      ...q,
+      id: "q-" + Date.now() + "-" + Math.floor(Math.random() * 1e4),
+      added: Date.now()
+    }, ...list]);
+    setForm(blank);
+    setEditId(null);
+  }
+  function edit(q) {
+    setForm({
+      text: q.text,
+      author: q.author || ""
+    });
+    setEditId(q.id);
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }
+  function remove(id) {
+    if (confirm("Delete this quote?")) setQuotes(list => list.filter(x => x.id !== id));
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    className: "whoami quotes"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "whoami-head"
+  }, /*#__PURE__*/React.createElement("h2", null, "Quotes"), /*#__PURE__*/React.createElement("p", null, "Words worth keeping \u2014 the lines that shape how you think, work and live.")), /*#__PURE__*/React.createElement("div", {
+    className: "q-form"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    className: "wa-input",
+    value: form.text,
+    placeholder: "Type or paste a quote\u2026",
+    onChange: e => setForm(f => ({
+      ...f,
+      text: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "q-form-row"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "wa-input q-author-input",
+    value: form.author,
+    placeholder: "Who said it? (optional)",
+    onChange: e => setForm(f => ({
+      ...f,
+      author: e.target.value
+    })),
+    onKeyDown: e => {
+      if (e.key === "Enter") save();
+    }
+  }), editId && /*#__PURE__*/React.createElement("button", {
+    className: "btn-import",
+    onClick: () => {
+      setForm(blank);
+      setEditId(null);
+    }
+  }, "Cancel"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-add",
+    disabled: !canSave,
+    onClick: save
+  }, editId ? "Save" : "+ Add quote"))), quotes.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "empty"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "big"
+  }, "\uD83D\uDCAC"), /*#__PURE__*/React.createElement("div", null, "No quotes yet \u2014 add your first one above.")) : /*#__PURE__*/React.createElement("div", {
+    className: "q-list"
+  }, quotes.map(q => /*#__PURE__*/React.createElement("figure", {
+    className: "q-card" + (q.id === editId ? " editing" : ""),
+    key: q.id
+  }, /*#__PURE__*/React.createElement("blockquote", null, "\u201C", q.text, "\u201D"), q.author && /*#__PURE__*/React.createElement("figcaption", null, "\u2014 ", q.author), /*#__PURE__*/React.createElement("div", {
+    className: "q-actions"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => edit(q)
+  }, "Edit"), /*#__PURE__*/React.createElement("button", {
+    className: "q-del",
+    onClick: () => remove(q.id)
+  }, "Delete"))))));
 }
 
 // ---------- Auth gate (Google sign-in when Firebase is configured) ----------
