@@ -6,16 +6,16 @@ window.LIFE_CONTENT = {
   howto: "Recall a specific moment → feel it → name it in one word.",
   parts: [
     {
-      title: "Part 1 — Roots: the chapters that made you",
+      title: "Part 1 — Roots (ages 0–25): the chapters that made you",
       sections: [
         {
           n: 1, title: "Life in Chapters",
-          primary: "Split your life into chapters and give each one a title. What was the defining moment of each?",
+          primary: "Split your life into chapters by age and give each one a title. What was the defining moment of each?",
           subs: [
-            "Childhood: recall a memory where you felt completely free. Where were you, and what were you doing?",
-            "Growing up: remember the first time you felt proud of who you were becoming. What happened?",
-            "Young adult: recall a turning point, a decision or event that changed your direction. What did you choose?",
-            "This chapter: what's the defining moment of your life right now?",
+            "Childhood (0–12): recall a memory where you felt completely free. Where were you, and what were you doing?",
+            "Teenage years (13–18): remember the first time you felt proud of who you were becoming. What happened?",
+            "Young adult (19–25): recall a turning point, a decision or event that changed your direction. What did you choose?",
+            "Adulthood (26 to today): what's the defining moment of the chapter you're in now?",
           ],
           nameit: "The title of each chapter, and the feeling that defined it.",
         },
@@ -26,6 +26,7 @@ window.LIFE_CONTENT = {
             "Remember a moment of pure joy with someone you love. What made it so?",
             "Think of a time you felt completely at peace. Where were you?",
             "Recall a time you laughed until it hurt. Who were you with?",
+            "Which age band holds most of your happiest memories (0–12, 13–18, 19–25 or 26+)? What was true about your life then?",
           ],
           nameit: "The feeling at the heart of your happiest moments.",
         },
@@ -36,13 +37,14 @@ window.LIFE_CONTENT = {
             "Remember a time you felt lost or alone. What was missing?",
             "Think of a loss or setback that changed you. What did it teach you?",
             "Recall a moment you were proud of how you handled something hard.",
+            "Which age band was hardest (0–12, 13–18, 19–25 or 26+)? What were you carrying at that age?",
           ],
           nameit: "What you lean on when life gets hard, and what you never want to feel again.",
         },
       ],
     },
     {
-      title: "Part 2 — Present Day: who you are now",
+      title: "Part 2 — Present Day (your age now): who you are today",
       sections: [
         {
           n: 4, title: "Values in Action",
@@ -87,11 +89,11 @@ window.LIFE_CONTENT = {
       ],
     },
     {
-      title: "Part 3 — The Years Ahead: the life you're growing into",
+      title: "Part 3 — The Years Ahead (the next 5–10 years): the life you're growing into",
       sections: [
         {
           n: 8, title: "Who You're Becoming",
-          primary: "Picture an ordinary Saturday five years from now when you love your life. Walk through it from morning to night.",
+          primary: "Picture an ordinary Saturday five years from now, at your age then, when you love your life. Walk through it from morning to night.",
           subs: [
             "Who's with you? Where are you? What are you doing?",
             "How do you feel when you wake up?",
@@ -113,7 +115,7 @@ window.LIFE_CONTENT = {
       ],
     },
     {
-      title: "Part 4 — Legacy: your purpose, mission and vision",
+      title: "Part 4 — Legacy (a lifetime, looking back from 80): your purpose, mission and vision",
       sections: [
         {
           n: 10, title: "Purpose — Why",
