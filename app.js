@@ -386,7 +386,8 @@ function App({
     className: "subtab" + (section === t.id ? " active" : ""),
     onClick: () => setSection(t.id)
   }, t.label))), section === "whoami" ? /*#__PURE__*/React.createElement(WhoAmI, {
-    content: window.OS_CONTENT,
+    content: window.LIFE_CONTENT,
+    legacy: window.OS_CONTENT,
     answers: answers,
     onChange: setWhoamiField,
     name: people.find(p => p.id === person).name
@@ -913,73 +914,81 @@ function ImportModal({
     onClick: () => setResult(onImport(list))
   }, "Import"))));
 }
+
+// "Who am I?": the life-story questionnaire (same layout as Why I work; answers are
+// stored under "l_" keys), plus any answers saved against the previous Personal
+// Operating System questions, kept in a collapsible panel so nothing is lost.
 function WhoAmI({
+  content,
+  legacy,
+  answers,
+  onChange,
+  name
+}) {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(WhyIWork, {
+    content: content,
+    answers: answers,
+    onChange: onChange,
+    prefix: "l_"
+  }), /*#__PURE__*/React.createElement(LegacyWhoAmI, {
+    content: legacy,
+    answers: answers,
+    onChange: onChange,
+    name: name
+  }));
+}
+function LegacyWhoAmI({
   content,
   answers,
   onChange,
   name
 }) {
-  const layers = content ? content.layers : [];
-  return /*#__PURE__*/React.createElement("div", {
-    className: "whoami"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "whoami-head"
-  }, /*#__PURE__*/React.createElement("h2", null, "Who am I?"), /*#__PURE__*/React.createElement("p", null, name, "'s answers to the Personal Operating System. Each section's question is split into its original prompts \u2014 answer the headline, then any prompts that help. Saved automatically as you type.")), layers.map(layer => /*#__PURE__*/React.createElement("section", {
-    className: "wa-layer",
-    key: layer.title
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "wa-layer-head"
-  }, /*#__PURE__*/React.createElement("h3", null, layer.title), /*#__PURE__*/React.createElement("span", {
-    className: "os-cadence"
-  }, layer.cadence)), layer.sections.map(s => /*#__PURE__*/React.createElement("div", {
-    className: "wa-item ww-section",
-    key: s.n
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "wa-sec"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "os-num"
-  }, s.n), /*#__PURE__*/React.createElement("span", {
-    className: "wa-title"
-  }, s.title)), /*#__PURE__*/React.createElement("div", {
-    className: "ww-primary"
-  }, s.question), /*#__PURE__*/React.createElement("textarea", {
-    className: "wa-input ww-input",
-    value: answers["q" + s.n] || "",
-    onChange: e => onChange("q" + s.n, e.target.value),
-    placeholder: "Your answer\u2026"
-  }), s.questions.map((sub, i) => s.dropFirst && i === 0 ? null : /*#__PURE__*/React.createElement("div", {
+  if (!content) return null;
+  const items = [];
+  content.layers.forEach(layer => layer.sections.forEach(s => {
+    items.push({
+      key: "q" + s.n,
+      label: s.n + ". " + s.title + " — " + s.question
+    });
+    s.questions.forEach((q, i) => {
+      if (!(s.dropFirst && i === 0)) items.push({
+        key: "s" + s.n + "_q" + i,
+        label: s.n + ". " + q
+      });
+    });
+  }));
+  items.push({
+    key: "notes",
+    label: "Anything else"
+  });
+  const filled = items.filter(it => String(answers[it.key] || "").trim());
+  if (!filled.length) return null;
+  return /*#__PURE__*/React.createElement("details", {
+    className: "whoami legacy-answers"
+  }, /*#__PURE__*/React.createElement("summary", null, name, "'s earlier answers (", filled.length, "), from the previous \u201CPersonal Operating System\u201D questions"), /*#__PURE__*/React.createElement("p", {
+    className: "legacy-note"
+  }, "Kept so nothing is lost. Copy anything useful into the new sections above; edits here still save."), filled.map(it => /*#__PURE__*/React.createElement("div", {
     className: "ww-sub",
-    key: i
+    key: it.key
   }, /*#__PURE__*/React.createElement("label", {
     className: "ww-sub-label"
-  }, sub), /*#__PURE__*/React.createElement("textarea", {
+  }, it.label), /*#__PURE__*/React.createElement("textarea", {
     className: "wa-input ww-input",
-    value: answers["s" + s.n + "_q" + i] || "",
-    onChange: e => onChange("s" + s.n + "_q" + i, e.target.value),
-    placeholder: "Your answer\u2026"
-  }))), /*#__PURE__*/React.createElement("div", {
-    className: "wa-capture"
-  }, /*#__PURE__*/React.createElement("strong", null, "What to capture:"), " ", s.record))))), /*#__PURE__*/React.createElement("div", {
-    className: "wa-item"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "ww-primary"
-  }, "Anything else"), /*#__PURE__*/React.createElement("textarea", {
-    className: "wa-input ww-input",
-    value: answers.notes || "",
-    onChange: e => onChange("notes", e.target.value),
-    placeholder: "Free space for anything not covered above\u2026"
-  })));
+    value: answers[it.key] || "",
+    onChange: e => onChange(it.key, e.target.value)
+  }))));
 }
 function WhyIWork({
   content,
   answers,
-  onChange
+  onChange,
+  prefix = ""
 }) {
   if (!content) return null;
   const field = (key, placeholder) => /*#__PURE__*/React.createElement("textarea", {
     className: "wa-input ww-input",
-    value: answers[key] || "",
-    onChange: e => onChange(key, e.target.value),
+    value: answers[prefix + key] || "",
+    onChange: e => onChange(prefix + key, e.target.value),
     placeholder: placeholder || "Your answer…"
   });
   return /*#__PURE__*/React.createElement("div", {

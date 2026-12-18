@@ -273,7 +273,7 @@ function App({ user, onSignOut }) {
       )}
 
       {section === "whoami" ? (
-        <WhoAmI content={window.OS_CONTENT} answers={answers} onChange={setWhoamiField}
+        <WhoAmI content={window.LIFE_CONTENT} legacy={window.OS_CONTENT} answers={answers} onChange={setWhoamiField}
           name={people.find((p) => p.id === person).name} />
       ) : section === "work" ? (
         <WhyIWork content={window.WORK_CONTENT} answers={workAnswers} onChange={setWorkField} />
@@ -597,56 +597,48 @@ function ImportModal({ cats, horizon, personName, onImport, onClose }) {
   );
 }
 
-function WhoAmI({ content, answers, onChange, name }) {
-  const layers = content ? content.layers : [];
+// "Who am I?": the life-story questionnaire (same layout as Why I work; answers are
+// stored under "l_" keys), plus any answers saved against the previous Personal
+// Operating System questions, kept in a collapsible panel so nothing is lost.
+function WhoAmI({ content, legacy, answers, onChange, name }) {
   return (
-    <div className="whoami">
-      <div className="whoami-head">
-        <h2>Who am I?</h2>
-        <p>{name}'s answers to the Personal Operating System. Each section's question is split into its original prompts — answer the headline, then any prompts that help. Saved automatically as you type.</p>
-      </div>
-
-      {layers.map((layer) => (
-        <section className="wa-layer" key={layer.title}>
-          <div className="wa-layer-head">
-            <h3>{layer.title}</h3>
-            <span className="os-cadence">{layer.cadence}</span>
-          </div>
-          {layer.sections.map((s) => (
-            <div className="wa-item ww-section" key={s.n}>
-              <div className="wa-sec"><span className="os-num">{s.n}</span><span className="wa-title">{s.title}</span></div>
-              <div className="ww-primary">{s.question}</div>
-              <textarea className="wa-input ww-input" value={answers["q" + s.n] || ""}
-                onChange={(e) => onChange("q" + s.n, e.target.value)} placeholder="Your answer…" />
-              {s.questions.map((sub, i) => (
-                (s.dropFirst && i === 0) ? null : (
-                  <div className="ww-sub" key={i}>
-                    <label className="ww-sub-label">{sub}</label>
-                    <textarea className="wa-input ww-input" value={answers["s" + s.n + "_q" + i] || ""}
-                      onChange={(e) => onChange("s" + s.n + "_q" + i, e.target.value)} placeholder="Your answer…" />
-                  </div>
-                )
-              ))}
-              <div className="wa-capture"><strong>What to capture:</strong> {s.record}</div>
-            </div>
-          ))}
-        </section>
-      ))}
-
-      <div className="wa-item">
-        <div className="ww-primary">Anything else</div>
-        <textarea className="wa-input ww-input" value={answers.notes || ""}
-          onChange={(e) => onChange("notes", e.target.value)} placeholder="Free space for anything not covered above…" />
-      </div>
-    </div>
+    <React.Fragment>
+      <WhyIWork content={content} answers={answers} onChange={onChange} prefix="l_" />
+      <LegacyWhoAmI content={legacy} answers={answers} onChange={onChange} name={name} />
+    </React.Fragment>
   );
 }
 
-function WhyIWork({ content, answers, onChange }) {
+function LegacyWhoAmI({ content, answers, onChange, name }) {
+  if (!content) return null;
+  const items = [];
+  content.layers.forEach((layer) => layer.sections.forEach((s) => {
+    items.push({ key: "q" + s.n, label: s.n + ". " + s.title + " — " + s.question });
+    s.questions.forEach((q, i) => { if (!(s.dropFirst && i === 0)) items.push({ key: "s" + s.n + "_q" + i, label: s.n + ". " + q }); });
+  }));
+  items.push({ key: "notes", label: "Anything else" });
+  const filled = items.filter((it) => String(answers[it.key] || "").trim());
+  if (!filled.length) return null;
+  return (
+    <details className="whoami legacy-answers">
+      <summary>{name}'s earlier answers ({filled.length}), from the previous “Personal Operating System” questions</summary>
+      <p className="legacy-note">Kept so nothing is lost. Copy anything useful into the new sections above; edits here still save.</p>
+      {filled.map((it) => (
+        <div className="ww-sub" key={it.key}>
+          <label className="ww-sub-label">{it.label}</label>
+          <textarea className="wa-input ww-input" value={answers[it.key] || ""}
+            onChange={(e) => onChange(it.key, e.target.value)} />
+        </div>
+      ))}
+    </details>
+  );
+}
+
+function WhyIWork({ content, answers, onChange, prefix = "" }) {
   if (!content) return null;
   const field = (key, placeholder) => (
-    <textarea className="wa-input ww-input" value={answers[key] || ""}
-      onChange={(e) => onChange(key, e.target.value)} placeholder={placeholder || "Your answer…"} />
+    <textarea className="wa-input ww-input" value={answers[prefix + key] || ""}
+      onChange={(e) => onChange(prefix + key, e.target.value)} placeholder={placeholder || "Your answer…"} />
   );
   return (
     <div className="whoami whywork">

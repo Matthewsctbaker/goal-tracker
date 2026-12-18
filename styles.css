@@ -44,16 +44,18 @@ body {
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1;
   background:
-    linear-gradient(rgba(246, 247, 249, 0.84), rgba(246, 247, 249, 0.64)),
+    linear-gradient(rgba(246, 247, 249, 0.66), rgba(246, 247, 249, 0.40)),
     url("horizon.avif") center center / cover no-repeat;
 }
 @media (prefers-color-scheme: dark) {
   body::before {
     background:
-      linear-gradient(rgba(10, 12, 16, 0.74), rgba(10, 12, 16, 0.56)),
+      linear-gradient(rgba(10, 12, 16, 0.66) 0%, rgba(10, 12, 16, 0.42) 30%, rgba(10, 12, 16, 0.26) 100%),
       url("horizon.avif") center center / cover no-repeat;
   }
 }
+/* Brighter, more colourful mountains behind the app */
+body::before { filter: saturate(1.35) brightness(1.08); }
 
 #root { max-width: 1080px; margin: 0 auto; padding: 20px 16px 80px; }
 
@@ -435,3 +437,11 @@ body::before {
 .q-actions button { border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .q-actions button:hover { color: var(--ink); background: var(--line); }
 .q-actions .q-del:hover { color: var(--missed); }
+
+/* ---------- Who am I: earlier answers ---------- */
+.legacy-answers { margin-top: 18px; }
+.legacy-answers > summary { cursor: pointer; font-weight: 700; font-size: 15px; color: var(--muted); list-style: none; }
+.legacy-answers > summary::-webkit-details-marker { display: none; }
+.legacy-answers > summary::before { content: "▸ "; }
+.legacy-answers[open] > summary::before { content: "▾ "; }
+.legacy-answers .legacy-note { color: var(--muted); font-size: 13px; margin: 10px 0 4px; }
