@@ -6,7 +6,7 @@ window.LIFE_CONTENT = {
   howto: "Recall a specific moment → feel it → name it in one word.",
   parts: [
     {
-      title: "Part 1 — Look Back: your story so far",
+      title: "Part 1 — Roots: the chapters that made you",
       sections: [
         {
           n: 1, title: "Life in Chapters",
@@ -42,7 +42,7 @@ window.LIFE_CONTENT = {
       ],
     },
     {
-      title: "Part 2 — Look In: who you are today",
+      title: "Part 2 — Present Day: who you are now",
       sections: [
         {
           n: 4, title: "Values in Action",
@@ -87,7 +87,7 @@ window.LIFE_CONTENT = {
       ],
     },
     {
-      title: "Part 3 — Look Ahead: the life you want",
+      title: "Part 3 — The Years Ahead: the life you're growing into",
       sections: [
         {
           n: 8, title: "Who You're Becoming",
@@ -113,7 +113,7 @@ window.LIFE_CONTENT = {
       ],
     },
     {
-      title: "Part 4 — Bring It Home: purpose, mission and vision",
+      title: "Part 4 — Legacy: your purpose, mission and vision",
       sections: [
         {
           n: 10, title: "Purpose — Why",
