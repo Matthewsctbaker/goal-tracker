@@ -664,30 +664,30 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
       {content.parts.map((part) => (
         <section className="ww-part" key={part.title}>
           <h3 className="ww-part-title">{part.title}</h3>
-          {part.sections.map((s) => (
-            <div className="wa-item ww-section" key={s.n}>
+          {part.sections.map((s) => { const id = s.id || s.n; return (
+            <div className="wa-item ww-section" key={id}>
               <div className="wa-sec"><span className="os-num">{s.n}</span><span className="wa-title">{s.title}</span></div>
               <div className="ww-primary">{s.primary}</div>
               {s.subs.map((sub, i) => (
                 <div className="ww-sub" key={i}>
                   <label className="ww-sub-label">{sub}</label>
-                  {field("s" + s.n + "_q" + i)}
+                  {field("s" + id + "_q" + i)}
                 </div>
               ))}
               {s.nameit ? (
                 <div className="ww-sub">
                   <label className="ww-sub-label ww-nameit-label">Name it: {s.nameit}</label>
-                  {field("s" + s.n + "_name", "Name it…")}
+                  {field("s" + id + "_name", "Name it…")}
                 </div>
               ) : null}
             </div>
-          ))}
+          ); })}
         </section>
       ))}
 
       <div className="wa-item ww-section ww-closing">
         <div className="ww-primary">{content.closing}</div>
-        {field("closing", "One sentence — no job title…")}
+        {field("closing", content.closingPlaceholder || "One sentence — no job title…")}
       </div>
 
       <section className="wordbank">

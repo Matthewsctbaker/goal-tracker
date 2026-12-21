@@ -2,8 +2,8 @@
 // work, ending in purpose, mission and vision. Same shape as WORK_CONTENT.
 window.LIFE_CONTENT = {
   title: "Who Am I? — Your Life Story",
-  intro: "Outside of work: the moments, people and places that make you, you. Tell the story, feel it, name it — and find your purpose, mission and vision along the way.",
-  howto: "Recall a specific moment → feel it → name it in one word.",
+  intro: "Outside of work: the moments, people and places that make you, you. Tell the story, feel it, name it. Inspired by Simon Sinek's Find Your Why: start with WHY (your purpose), then HOW (the way you act at your best), then WHAT (what you do). After each part, read your stories to someone you trust and ask them what themes they hear; others often spot them before you do.",
+  howto: "Recall a specific moment → feel it → name it in one word → share it and listen for themes.",
   parts: [
     {
       title: "Part 1 — Roots (ages 0–25): the chapters that made you",
@@ -16,6 +16,7 @@ window.LIFE_CONTENT = {
             "Teenage years (13–18): remember the first time you felt proud of who you were becoming. What happened?",
             "Young adult (19–25): recall a turning point, a decision or event that changed your direction. What did you choose?",
             "Adulthood (26 to today): what's the defining moment of the chapter you're in now?",
+            "Peaks and valleys: draw a line across a page. Plot 5–10 memories above it (moments you'd happily relive) and below it (hard but formative ones). Which stories keep coming up?",
           ],
           nameit: "The title of each chapter, and the feeling that defined it.",
         },
@@ -27,6 +28,7 @@ window.LIFE_CONTENT = {
             "Think of a time you felt completely at peace. Where were you?",
             "Recall a time you laughed until it hurt. Who were you with?",
             "Which age band holds most of your happiest memories (0–12, 13–18, 19–25 or 26+)? What was true about your life then?",
+            "In those moments, who else was there, and how did you make them feel?",
           ],
           nameit: "The feeling at the heart of your happiest moments.",
         },
@@ -38,6 +40,7 @@ window.LIFE_CONTENT = {
             "Think of a loss or setback that changed you. What did it teach you?",
             "Recall a moment you were proud of how you handled something hard.",
             "Which age band was hardest (0–12, 13–18, 19–25 or 26+)? What were you carrying at that age?",
+            "Who helped you through it, and what did they do? Who else was there, and how did you make them feel?",
           ],
           nameit: "What you lean on when life gets hard, and what you never want to feel again.",
         },
@@ -83,8 +86,20 @@ window.LIFE_CONTENT = {
             "Recall a time you were at your absolute best outside work. What were you drawing on?",
             "Remember a time a strength of yours became a weakness, such as too much drive or too much care. What happened?",
             "What would the people closest to you say you should work on?",
+            "The Friends Test: ask a close friend why they're friends with you. When they describe what you do, ask how it makes them feel. Write down their words.",
           ],
-          nameit: "Three strengths to lean on and one shadow to watch.",
+          nameit: "Three strengths to lean on, one shadow to watch, and how you make people feel at your best.",
+        },
+        {
+          n: 8, id: 14, title: "Your Tribe",
+          primary: "Think of the people you click with straight away. Recall a moment with them when you felt understood without having to explain yourself.",
+          subs: [
+            "Who are they, and what do they have in common?",
+            "Where do you find people like this: which places, communities or causes?",
+            "Who drains you because they want different things from life? What's the difference?",
+            "Who could you bring in closer this year?",
+          ],
+          nameit: "The people who share your WHY, and what draws you together.",
         },
       ],
     },
@@ -92,7 +107,7 @@ window.LIFE_CONTENT = {
       title: "Part 3 — The Years Ahead (the next 5–10 years): the life you're growing into",
       sections: [
         {
-          n: 8, title: "Who You're Becoming",
+          n: 9, id: 8, title: "Who You're Becoming",
           primary: "Picture an ordinary Saturday five years from now, at your age then, when you love your life. Walk through it from morning to night.",
           subs: [
             "Who's with you? Where are you? What are you doing?",
@@ -103,7 +118,7 @@ window.LIFE_CONTENT = {
           nameit: "A one-sentence picture of the life you want.",
         },
         {
-          n: 9, title: "Impact and Legacy",
+          n: 10, id: 9, title: "Impact and Legacy",
           primary: "Imagine your 80th birthday. Someone you love stands up to speak about you. What do you hope they say?",
           subs: [
             "Whose life do you most want to be better because you were in it?",
@@ -118,46 +133,52 @@ window.LIFE_CONTENT = {
       title: "Part 4 — Legacy (a lifetime, looking back from 80): your purpose, mission and vision",
       sections: [
         {
-          n: 10, title: "Purpose — Why",
+          n: 11, id: 10, title: "Purpose — your WHY",
           primary: "Looking back over every “Name it”, what thread runs through your happiest, hardest and proudest moments?",
           subs: [
             "Why do you get out of bed when nobody is asking anything of you?",
             "When have you felt most fully yourself, and what was the reason underneath?",
+            "List the 4–6 themes that came up most across your stories and the Friends Test. Which one feels most like you?",
+            "Read your draft WHY out loud. Could almost anyone say it? If so, make it more specific to your stories.",
           ],
-          nameit: "Your purpose: why you're here, in one sentence.",
+          nameit: "Your WHY: “To [your contribution] so that [the impact it has].”",
         },
         {
-          n: 11, title: "Mission — What",
+          n: 12, id: 11, title: "Mission — your WHAT",
           primary: "What are you here to do, day to day, to live that purpose?",
           subs: [
             "Who do you most want to serve, and what do they get from you?",
             "Recall a recent moment you were living your purpose. What were you doing?",
+            "List your roles and commitments (home, family, friends, community). Which ones bring your WHY to life, and which pull against it?",
           ],
           nameit: "Your mission: what you do, and for whom, in one sentence.",
         },
         {
-          n: 12, title: "Vision — Where",
+          n: 13, id: 12, title: "Vision — Where",
           primary: "If you live your mission fully, what do your life and the world around you look like in ten years?",
           subs: [
             "What's true for you, your family and your community?",
             "What will you have that you don't have now, and what will you have let go of?",
+            "Your WHY stays the same as life changes; your WHAT can change. What might you be doing differently in ten years while living the same WHY?",
           ],
           nameit: "Your vision: where it all leads, in one sentence.",
         },
         {
-          n: 13, title: "Operating Principles",
+          n: 14, id: 13, title: "Your HOWs — Operating Principles",
           primary: "What rules would let you live this way without re-deciding every time?",
           subs: [
             "What decision do you keep remaking? What rule would end it for good?",
             "What do you always say yes to and then regret?",
             "What are your non-negotiables, the ones you'd hold even at real cost?",
+            "Which strengths from Section 7, and which themes that didn't make it into your WHY, describe how you act at your best?",
           ],
-          nameit: "5–10 short rules in “I do / I don't” form.",
+          nameit: "Your 3–5 HOWs as short action phrases, plus your rules in “I do / I don't” form.",
         },
       ],
     },
   ],
-  closing: "If you had to describe who you are and what you're here for in one sentence, what would it be?",
+  closing: "Bring it home: write your core values (Section 4) and your WHY (Section 11) together, in your own words. Who you are and what you're here for. Then share your WHY with three people you trust this month and ask whether it sounds like you.",
+  closingPlaceholder: "My values: … My WHY: To … so that …",
   wordbank: [
     { label: "Values", words: ["family", "freedom", "honesty", "loyalty", "courage", "adventure", "growth", "health", "faith", "kindness", "curiosity", "presence", "generosity", "integrity"] },
     { label: "Emotions", words: ["joyful", "peaceful", "alive", "proud", "connected", "grateful", "free", "loved", "lost", "lonely", "restless", "heavy"] },

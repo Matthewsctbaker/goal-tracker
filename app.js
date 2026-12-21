@@ -1012,31 +1012,34 @@ function WhyIWork({
     key: part.title
   }, /*#__PURE__*/React.createElement("h3", {
     className: "ww-part-title"
-  }, part.title), part.sections.map(s => /*#__PURE__*/React.createElement("div", {
-    className: "wa-item ww-section",
-    key: s.n
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "wa-sec"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "os-num"
-  }, s.n), /*#__PURE__*/React.createElement("span", {
-    className: "wa-title"
-  }, s.title)), /*#__PURE__*/React.createElement("div", {
-    className: "ww-primary"
-  }, s.primary), s.subs.map((sub, i) => /*#__PURE__*/React.createElement("div", {
-    className: "ww-sub",
-    key: i
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "ww-sub-label"
-  }, sub), field("s" + s.n + "_q" + i))), s.nameit ? /*#__PURE__*/React.createElement("div", {
-    className: "ww-sub"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "ww-sub-label ww-nameit-label"
-  }, "Name it: ", s.nameit), field("s" + s.n + "_name", "Name it…")) : null)))), /*#__PURE__*/React.createElement("div", {
+  }, part.title), part.sections.map(s => {
+    const id = s.id || s.n;
+    return /*#__PURE__*/React.createElement("div", {
+      className: "wa-item ww-section",
+      key: id
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "wa-sec"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "os-num"
+    }, s.n), /*#__PURE__*/React.createElement("span", {
+      className: "wa-title"
+    }, s.title)), /*#__PURE__*/React.createElement("div", {
+      className: "ww-primary"
+    }, s.primary), s.subs.map((sub, i) => /*#__PURE__*/React.createElement("div", {
+      className: "ww-sub",
+      key: i
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "ww-sub-label"
+    }, sub), field("s" + id + "_q" + i))), s.nameit ? /*#__PURE__*/React.createElement("div", {
+      className: "ww-sub"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "ww-sub-label ww-nameit-label"
+    }, "Name it: ", s.nameit), field("s" + id + "_name", "Name it…")) : null);
+  }))), /*#__PURE__*/React.createElement("div", {
     className: "wa-item ww-section ww-closing"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ww-primary"
-  }, content.closing), field("closing", "One sentence — no job title…")), /*#__PURE__*/React.createElement("section", {
+  }, content.closing), field("closing", content.closingPlaceholder || "One sentence — no job title…")), /*#__PURE__*/React.createElement("section", {
     className: "wordbank"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "ww-part-title"
