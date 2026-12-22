@@ -240,8 +240,8 @@ function App({ user, onSignOut }) {
   const SUBTABS = [
     { id: "12m", label: "Twelve Month Goals" },
     { id: "5y", label: "Five Year Goals" },
-    { id: "whoami", label: "Who am I?" },
-    { id: "work", label: "Why I work" },
+    { id: "whoami", label: "My Why" },
+    { id: "work", label: "My Passion" },
     { id: "quotes", label: "Quotes" },
   ];
 

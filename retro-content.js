@@ -51,7 +51,7 @@ window.RETRO_CONTENT = function (year, cats) {
             subs: [
               "Overall, how fulfilled do you feel about " + year + ", out of 10? What would have made it a 10?",
               "Which pillar got too much of your time and energy, and which got too little?",
-              "Did the year line up with your values and your WHY from Who Am I? Where did it drift?",
+              "Did the year line up with your values and your WHY from the My Why tab? Where did it drift?",
               "Who made your year better, and did you tell them?",
             ],
             nameit: "How " + year + " felt, in one sentence.",

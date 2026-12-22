@@ -368,10 +368,10 @@ function App({
     label: "Five Year Goals"
   }, {
     id: "whoami",
-    label: "Who am I?"
+    label: "My Why"
   }, {
     id: "work",
-    label: "Why I work"
+    label: "My Passion"
   }, {
     id: "quotes",
     label: "Quotes"
