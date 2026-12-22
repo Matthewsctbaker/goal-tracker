@@ -57,7 +57,7 @@ window.LIFE_CONTENT = {
             "Remember when two things you care about collided, such as family and ambition, or honesty and loyalty. Which won?",
             "Look at the last month of your calendar. Which values does it actually show?",
           ],
-          nameit: "Your 3–5 core values, each in one word.",
+          nameit: "Your 3–5 core values, each in one word, separated by commas.",
         },
         {
           n: 5, title: "People Who Shaped You",
@@ -178,6 +178,18 @@ window.LIFE_CONTENT = {
     },
   ],
   closing: "Bring it home: write your core values (Section 4) and your WHY (Section 11) together, in your own words. Who you are and what you're here for. Then share your WHY with three people you trust this month and ask whether it sounds like you.",
+  // Built live from your answers: core values (Section 4) and your WHY (Section 11).
+  liveSummary: {
+    title: "Your WHY — at a glance",
+    intro: "This fills in as you answer. Your core values come from Section 4's Name it, and your WHY sentence from Section 11's Name it.",
+    values: { key: "s4_name", label: "Your core values", empty: "Not written yet. Name your 3–5 core values in Section 4, separated by commas." },
+    why: { key: "s10_name", label: "Your WHY, in one sentence", empty: "Not written yet. Write it in Section 11 as “To [your contribution] so that [the impact it has].”" },
+    extras: [
+      { key: "s13_name", label: "Your HOWs" },
+      { key: "s11_name", label: "Your mission" },
+      { key: "s12_name", label: "Your vision" },
+    ],
+  },
   closingPlaceholder: "My values: … My WHY: To … so that …",
   wordbank: [
     { label: "Values", words: ["family", "freedom", "honesty", "loyalty", "courage", "adventure", "growth", "health", "faith", "kindness", "curiosity", "presence", "generosity", "integrity"] },

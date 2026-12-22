@@ -634,6 +634,33 @@ function LegacyWhoAmI({ content, answers, onChange, name }) {
   );
 }
 
+// A summary card built from the person's own answers (nothing personal lives in the repo).
+function LiveSummary({ cfg, answers, prefix }) {
+  const get = (k) => String(answers[prefix + k] || "").trim();
+  const values = get(cfg.values.key).split(/[\n,;]+/).map((v) => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
+  const why = get(cfg.why.key);
+  const extras = (cfg.extras || []).map((x) => ({ ...x, text: get(x.key) })).filter((x) => x.text);
+  return (
+    <section className="ww-summary live-summary">
+      <h3>{cfg.title}</h3>
+      <p className="ww-summary-intro">{cfg.intro}</p>
+      <div className="ls-label">{cfg.values.label}</div>
+      {values.length ? (
+        <div className="ls-values">{values.map((v, i) => <span className="ls-value" key={i}>{v}</span>)}</div>
+      ) : <p className="ls-empty">{cfg.values.empty}</p>}
+      <div className="ww-summary-compass">
+        <span>{cfg.why.label}</span>
+        {why ? "“" + why + "”" : <em className="ls-empty">{cfg.why.empty}</em>}
+      </div>
+      {extras.length ? (
+        <ul className="ww-summary-list ls-extras">
+          {extras.map((x) => <li key={x.key}><strong>{x.label}</strong> — {x.text}</li>)}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
 function WhyIWork({ content, answers, onChange, prefix = "" }) {
   if (!content) return null;
   const field = (key, placeholder) => (
@@ -641,7 +668,8 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
       onChange={(e) => onChange(prefix + key, e.target.value)} placeholder={placeholder || "Your answer…"} />
   );
   return (
-    <div className="whoami whywork">
+    <React.Fragment>
+    <div className="whoami whywork ww-top">
       <div className="whoami-head">
         <h2>{content.title}</h2>
         <p>{content.intro}</p>
@@ -661,6 +689,10 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
         </section>
       ) : null}
 
+      {content.liveSummary ? <LiveSummary cfg={content.liveSummary} answers={answers} prefix={prefix} /> : null}
+    </div>
+
+    <div className="whoami whywork ww-questions">
       {content.parts.map((part) => (
         <section className="ww-part" key={part.title}>
           <h3 className="ww-part-title">{part.title}</h3>
@@ -700,6 +732,7 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
         ))}
       </section>
     </div>
+    </React.Fragment>
   );
 }
 

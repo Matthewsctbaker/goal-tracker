@@ -978,6 +978,43 @@ function LegacyWhoAmI({
     onChange: e => onChange(it.key, e.target.value)
   }))));
 }
+
+// A summary card built from the person's own answers (nothing personal lives in the repo).
+function LiveSummary({
+  cfg,
+  answers,
+  prefix
+}) {
+  const get = k => String(answers[prefix + k] || "").trim();
+  const values = get(cfg.values.key).split(/[\n,;]+/).map(v => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
+  const why = get(cfg.why.key);
+  const extras = (cfg.extras || []).map(x => ({
+    ...x,
+    text: get(x.key)
+  })).filter(x => x.text);
+  return /*#__PURE__*/React.createElement("section", {
+    className: "ww-summary live-summary"
+  }, /*#__PURE__*/React.createElement("h3", null, cfg.title), /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro"
+  }, cfg.intro), /*#__PURE__*/React.createElement("div", {
+    className: "ls-label"
+  }, cfg.values.label), values.length ? /*#__PURE__*/React.createElement("div", {
+    className: "ls-values"
+  }, values.map((v, i) => /*#__PURE__*/React.createElement("span", {
+    className: "ls-value",
+    key: i
+  }, v))) : /*#__PURE__*/React.createElement("p", {
+    className: "ls-empty"
+  }, cfg.values.empty), /*#__PURE__*/React.createElement("div", {
+    className: "ww-summary-compass"
+  }, /*#__PURE__*/React.createElement("span", null, cfg.why.label), why ? "“" + why + "”" : /*#__PURE__*/React.createElement("em", {
+    className: "ls-empty"
+  }, cfg.why.empty)), extras.length ? /*#__PURE__*/React.createElement("ul", {
+    className: "ww-summary-list ls-extras"
+  }, extras.map(x => /*#__PURE__*/React.createElement("li", {
+    key: x.key
+  }, /*#__PURE__*/React.createElement("strong", null, x.label), " \u2014 ", x.text))) : null);
+}
 function WhyIWork({
   content,
   answers,
@@ -991,8 +1028,8 @@ function WhyIWork({
     onChange: e => onChange(prefix + key, e.target.value),
     placeholder: placeholder || "Your answer…"
   });
-  return /*#__PURE__*/React.createElement("div", {
-    className: "whoami whywork"
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "whoami whywork ww-top"
   }, /*#__PURE__*/React.createElement("div", {
     className: "whoami-head"
   }, /*#__PURE__*/React.createElement("h2", null, content.title), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
@@ -1007,7 +1044,13 @@ function WhyIWork({
     key: i
   }, /*#__PURE__*/React.createElement("strong", null, p.label), " \u2014 ", p.text))), /*#__PURE__*/React.createElement("div", {
     className: "ww-summary-compass"
-  }, /*#__PURE__*/React.createElement("span", null, "Your compass, in your words"), "\u201C", content.summary.compass, "\u201D")) : null, content.parts.map(part => /*#__PURE__*/React.createElement("section", {
+  }, /*#__PURE__*/React.createElement("span", null, "Your compass, in your words"), "\u201C", content.summary.compass, "\u201D")) : null, content.liveSummary ? /*#__PURE__*/React.createElement(LiveSummary, {
+    cfg: content.liveSummary,
+    answers: answers,
+    prefix: prefix
+  }) : null), /*#__PURE__*/React.createElement("div", {
+    className: "whoami whywork ww-questions"
+  }, content.parts.map(part => /*#__PURE__*/React.createElement("section", {
     className: "ww-part",
     key: part.title
   }, /*#__PURE__*/React.createElement("h3", {
@@ -1053,7 +1096,7 @@ function WhyIWork({
   }, g.words.map(w => /*#__PURE__*/React.createElement("span", {
     className: "wb-chip",
     key: w
-  }, w)))))));
+  }, w))))))));
 }
 function Quotes({
   quotes,

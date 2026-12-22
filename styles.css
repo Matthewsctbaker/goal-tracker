@@ -424,6 +424,18 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .ww-summary-list { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 7px; }
 .ww-summary-list li { font-size: 14px; line-height: 1.5; }
 .ww-summary-compass { font-size: 14.5px; line-height: 1.55; font-style: italic; border-top: 1px dashed var(--line); padding-top: 12px; }
+.live-summary { border-left-color: var(--active); }
+/* Summary card sits apart from the questions, with the background showing between. */
+.ww-top .ww-summary { margin-bottom: 0; }
+.ww-questions { margin-top: 22px; }
+.ww-questions > .ww-part:first-child { margin-top: 0; padding-top: 0; }
+.ww-questions > .ww-part:first-child > .ww-part-title { margin-top: 0; }
+.ls-label { font-weight: 800; color: var(--active); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 8px; }
+.ls-values { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ls-value { font-size: 15px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-transform: capitalize; }
+.ls-empty { color: var(--muted); font-size: 13.5px; font-style: italic; margin: 0 0 12px; }
+.live-summary .ww-summary-compass { font-size: 17px; font-weight: 600; }
+.ls-extras { margin: 12px 0 0; border-top: 1px dashed var(--line); padding-top: 12px; }
 .ww-summary-compass span { display: block; font-style: normal; font-weight: 800; color: var(--active); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
 
 /* ---------- Quotes ---------- */
