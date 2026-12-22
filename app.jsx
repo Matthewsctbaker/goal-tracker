@@ -728,7 +728,8 @@ function WhyIWork({ content, answers, onChange, prefix = "", top = null }) {
       onChange={(e) => { onChange(prefix + key, e.target.value); onChange(prefix + "updatedAt", Date.now()); }}
       placeholder={placeholder || "Your answer…"} />
   );
-  const stamp = answers[prefix + "updatedAt"];
+  // Falls back to when the questionnaire was first completed, for answers saved before stamps existed.
+  const stamp = answers[prefix + "updatedAt"] || (content.completedOn ? Date.parse(content.completedOn) : 0);
   const stampText = stamp
     ? new Date(stamp).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
     : "Not dated yet";

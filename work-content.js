@@ -1,6 +1,8 @@
 // Content for the "Why I work" questionnaire tab.
 window.WORK_CONTENT = {
   title: "Turn Down & Tune In: Your Work, Your Passion",
+  // When the questionnaire was first completed (the summary was written then); shown until an answer is edited.
+  completedOn: "2026-11-10T08:49:54+11:00",
   intro: "Quiet the noise, find what lights you up. Naming the elements of work that make you happy.",
   howto: "Recall a specific moment → feel it → name it in one word.",
   parts: [
