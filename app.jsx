@@ -29,19 +29,19 @@ function loadLocalDoc() {
     if (raw) {
       const s = JSON.parse(raw);
       return { goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
-               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {} };
+               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {}, retro: s.retro || {} };
     }
   } catch (e) { /* ignore */ }
-  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {} };
+  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {}, retro: {} };
 }
 function saveLocalDoc(data) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, seedVersion: window.SEED_VERSION })); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, retro: data.retro, seedVersion: window.SEED_VERSION })); }
   catch (e) { /* ignore */ }
 }
 
 // ---------- store: Firestore when signed in, else localStorage ----------
 function useCloudDoc(user) {
-  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {} } : loadLocalDoc()));
+  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {}, retro: {} } : loadLocalDoc()));
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
   const ready = useRef(false);
@@ -56,11 +56,11 @@ function useCloudDoc(user) {
         if (snap.exists) {
           const d = snap.data();
           skipWrite.current = true;
-          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {} });
+          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {}, retro: d.retro || {} });
           ready.current = true;
           setSync("synced");
         } else {
-          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, updatedAt: Date.now() });
+          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, retro: {}, updatedAt: Date.now() });
         }
       },
       () => setSync("offline")
@@ -76,7 +76,7 @@ function useCloudDoc(user) {
     if (!ready.current) return;
     setSync("saving");
     const t = setTimeout(() => {
-      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, updatedAt: Date.now() })
+      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, retro: data.retro || {}, updatedAt: Date.now() })
         .then(() => setSync("synced"))
         .catch(() => setSync("offline"));
     }, 400);
@@ -219,6 +219,17 @@ function App({ user, onSignOut }) {
     return { ...d, whywork: { ...cur, [person]: { ...ex, [key]: value } } };
   });
 
+  // Year-in-review answers: retro[person][year] = { s1_q0: "...", ... }.
+  const [view12, setView12] = useState("goals"); // goals | review (Twelve Month Goals, Matthew only)
+  useEffect(() => { if (person !== "matthew") setView12("goals"); }, [person]);
+  const retroAnswers = (data.retro && data.retro[person] && data.retro[person][year]) || {};
+  const setRetroField = (key, value) => setData((d) => {
+    const cur = d.retro || {};
+    const mineR = (cur[person] && typeof cur[person] === "object") ? cur[person] : {};
+    const yr = (mineR[year] && typeof mineR[year] === "object") ? mineR[year] : {};
+    return { ...d, retro: { ...cur, [person]: { ...mineR, [year]: { ...yr, [key]: value } } } };
+  });
+
   const myQuotes = (data.quotes && Array.isArray(data.quotes[person])) ? data.quotes[person] : [];
   const setMyQuotes = (updater) => setData((d) => {
     const cur = d.quotes || {};
@@ -279,8 +290,15 @@ function App({ user, onSignOut }) {
         <WhyIWork content={window.WORK_CONTENT} answers={workAnswers} onChange={setWorkField} />
       ) : section === "quotes" ? (
         <Quotes quotes={myQuotes} setQuotes={setMyQuotes} />
+      ) : section === "12m" && person === "matthew" && view12 === "review" ? (
+        <React.Fragment>
+          <YearViews year={year} view={view12} setView={setView12} />
+          <WhyIWork content={window.RETRO_CONTENT(year, cats)} answers={retroAnswers} onChange={setRetroField}
+            top={<YearGlance year={year} goals={mine} cats={cats} />} />
+        </React.Fragment>
       ) : (
       <React.Fragment>
+      {section === "12m" && person === "matthew" ? <YearViews year={year} view={view12} setView={setView12} /> : null}
       <div className="summary">
         <div className="stat">
           <div className="k">Completion</div>
@@ -635,23 +653,26 @@ function LegacyWhoAmI({ content, answers, onChange, name }) {
 }
 
 // A summary card built from the person's own answers (nothing personal lives in the repo).
+// cfg.blocks: [{ key, label, empty, style: "chips" | "quote" | "list" | "text" }]; cfg.extras: [{ key, label }].
 function LiveSummary({ cfg, answers, prefix }) {
   const get = (k) => String(answers[prefix + k] || "").trim();
-  const values = get(cfg.values.key).split(/[\n,;]+/).map((v) => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
-  const why = get(cfg.why.key);
+  const items = (t, sep) => t.split(sep).map((v) => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
   const extras = (cfg.extras || []).map((x) => ({ ...x, text: get(x.key) })).filter((x) => x.text);
+  const block = (b) => {
+    const t = get(b.key);
+    let body;
+    if (!t) body = <p className="ls-empty">{b.empty}</p>;
+    else if (b.style === "chips") body = <div className="ls-values">{items(t, /[\n,;]+/).map((v, i) => <span className="ls-value" key={i}>{v}</span>)}</div>;
+    else if (b.style === "list") body = <ol className="ls-list">{items(t, /\n+/).map((v, i) => <li key={i}>{v}</li>)}</ol>;
+    else if (b.style === "quote") body = <div className="ls-quote">“{t}”</div>;
+    else body = <p className="ls-text">{t}</p>;
+    return <div className="ls-block" key={b.key}><div className="ls-label">{b.label}</div>{body}</div>;
+  };
   return (
     <section className="ww-summary live-summary">
       <h3>{cfg.title}</h3>
       <p className="ww-summary-intro">{cfg.intro}</p>
-      <div className="ls-label">{cfg.values.label}</div>
-      {values.length ? (
-        <div className="ls-values">{values.map((v, i) => <span className="ls-value" key={i}>{v}</span>)}</div>
-      ) : <p className="ls-empty">{cfg.values.empty}</p>}
-      <div className="ww-summary-compass">
-        <span>{cfg.why.label}</span>
-        {why ? "“" + why + "”" : <em className="ls-empty">{cfg.why.empty}</em>}
-      </div>
+      {cfg.blocks.map(block)}
       {extras.length ? (
         <ul className="ww-summary-list ls-extras">
           {extras.map((x) => <li key={x.key}><strong>{x.label}</strong> — {x.text}</li>)}
@@ -661,7 +682,46 @@ function LiveSummary({ cfg, answers, prefix }) {
   );
 }
 
-function WhyIWork({ content, answers, onChange, prefix = "" }) {
+// Goals | Year-in-review switch under the Twelve Month Goals for the selected year.
+function YearViews({ year, view, setView }) {
+  return (
+    <div className="year-views">
+      <button className={view === "goals" ? "active" : ""} onClick={() => setView("goals")}>{year} Goals</button>
+      <button className={view === "review" ? "active" : ""} onClick={() => setView("review")}>{year} in Review</button>
+    </div>
+  );
+}
+
+// Scoreboard of the year's goals by pillar, shown at the top of the review.
+function YearGlance({ year, goals, cats }) {
+  const rows = cats.map((c) => {
+    const g = goals.filter((x) => x.category === c.id);
+    return { c, total: g.length, done: g.filter((x) => x.status === "done").length,
+      missed: g.filter((x) => x.status === "missed").length };
+  }).filter((r) => r.total);
+  const total = goals.length, done = goals.filter((x) => x.status === "done").length;
+  return (
+    <section className="ww-summary year-glance">
+      <h3>{year} scoreboard</h3>
+      {total ? (
+        <React.Fragment>
+          <p className="ww-summary-intro">{done} of {total} goals done ({Math.round((done / total) * 100)}%). Use this as a prompt, not a verdict.</p>
+          <div className="yg-rows">
+            {rows.map((r) => (
+              <div className="yg-row" key={r.c.id}>
+                <span className="yg-name"><span className="dot" style={{ background: r.c.color }} />{r.c.name}</span>
+                <span className="yg-bar"><i style={{ width: (r.done / r.total) * 100 + "%", background: r.c.color }} /></span>
+                <span className="yg-num">{r.done}/{r.total} done{r.missed ? " · " + r.missed + " missed" : ""}</span>
+              </div>
+            ))}
+          </div>
+        </React.Fragment>
+      ) : <p className="ww-summary-intro">No goals recorded for {year}. You can still reflect on the year.</p>}
+    </section>
+  );
+}
+
+function WhyIWork({ content, answers, onChange, prefix = "", top = null }) {
   if (!content) return null;
   const field = (key, placeholder) => (
     <textarea className="wa-input ww-input" value={answers[prefix + key] || ""}
@@ -699,6 +759,7 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
         </section>
       ) : null}
 
+      {top}
       {content.liveSummary ? <LiveSummary cfg={content.liveSummary} answers={answers} prefix={prefix} /> : null}
     </div>
 

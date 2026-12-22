@@ -437,7 +437,25 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .ls-values { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .ls-value { font-size: 15px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-transform: capitalize; }
 .ls-empty { color: var(--muted); font-size: 13.5px; font-style: italic; margin: 0 0 12px; }
-.live-summary .ww-summary-compass { font-size: 17px; font-weight: 600; }
+.ls-block + .ls-block { border-top: 1px dashed var(--line); padding-top: 12px; margin-top: 4px; }
+.ls-quote { font-size: 17px; font-weight: 600; font-style: italic; line-height: 1.5; margin-bottom: 12px; }
+.ls-text { font-size: 14.5px; line-height: 1.5; margin: 0 0 12px; }
+.ls-list { margin: 0 0 12px; padding-left: 22px; font-size: 15px; font-weight: 600; line-height: 1.6; }
+/* Goals | Year in review switch */
+.year-views { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.year-views button { border: none; background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 9px; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
+.year-views button.active { background: #111827; color: #fff; }
+@media (prefers-color-scheme: dark) { .year-views button.active { background: #2563eb; } }
+/* Year scoreboard */
+.year-glance { border-left-color: var(--done); margin-bottom: 14px; }
+.yg-rows { display: flex; flex-direction: column; gap: 8px; }
+.yg-row { display: grid; grid-template-columns: minmax(140px, 200px) 1fr auto; align-items: center; gap: 12px; font-size: 14px; }
+.yg-name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.yg-name .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.yg-bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.yg-bar i { display: block; height: 100%; border-radius: 999px; }
+.yg-num { color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; }
+@media (max-width: 560px) { .yg-row { grid-template-columns: 1fr auto; } .yg-bar { grid-column: 1 / -1; grid-row: 2; } }
 .ls-extras { margin: 12px 0 0; border-top: 1px dashed var(--line); padding-top: 12px; }
 .ww-summary-compass span { display: block; font-style: normal; font-weight: 800; color: var(--active); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
 

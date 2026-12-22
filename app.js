@@ -47,7 +47,8 @@ function loadLocalDoc() {
         goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
         whoami: s.whoami || {},
         whywork: s.whywork || {},
-        quotes: s.quotes || {}
+        quotes: s.quotes || {},
+        retro: s.retro || {}
       };
     }
   } catch (e) {/* ignore */}
@@ -55,7 +56,8 @@ function loadLocalDoc() {
     goals: window.SEED_GOALS.slice(),
     whoami: {},
     whywork: {},
-    quotes: {}
+    quotes: {},
+    retro: {}
   };
 }
 function saveLocalDoc(data) {
@@ -65,6 +67,7 @@ function saveLocalDoc(data) {
       whoami: data.whoami,
       whywork: data.whywork,
       quotes: data.quotes,
+      retro: data.retro,
       seedVersion: window.SEED_VERSION
     }));
   } catch (e) {/* ignore */}
@@ -76,7 +79,8 @@ function useCloudDoc(user) {
     goals: [],
     whoami: {},
     whywork: {},
-    quotes: {}
+    quotes: {},
+    retro: {}
   } : loadLocalDoc());
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
@@ -95,7 +99,8 @@ function useCloudDoc(user) {
           goals: d.goals || [],
           whoami: d.whoami || {},
           whywork: d.whywork || {},
-          quotes: d.quotes || {}
+          quotes: d.quotes || {},
+          retro: d.retro || {}
         });
         ready.current = true;
         setSync("synced");
@@ -105,6 +110,7 @@ function useCloudDoc(user) {
           whoami: {},
           whywork: {},
           quotes: {},
+          retro: {},
           updatedAt: Date.now()
         });
       }
@@ -128,6 +134,7 @@ function useCloudDoc(user) {
         whoami: data.whoami,
         whywork: data.whywork,
         quotes: data.quotes || {},
+        retro: data.retro || {},
         updatedAt: Date.now()
       }).then(() => setSync("synced")).catch(() => setSync("offline"));
     }, 400);
@@ -316,6 +323,31 @@ function App({
       }
     };
   });
+
+  // Year-in-review answers: retro[person][year] = { s1_q0: "...", ... }.
+  const [view12, setView12] = useState("goals"); // goals | review (Twelve Month Goals, Matthew only)
+  useEffect(() => {
+    if (person !== "matthew") setView12("goals");
+  }, [person]);
+  const retroAnswers = data.retro && data.retro[person] && data.retro[person][year] || {};
+  const setRetroField = (key, value) => setData(d => {
+    const cur = d.retro || {};
+    const mineR = cur[person] && typeof cur[person] === "object" ? cur[person] : {};
+    const yr = mineR[year] && typeof mineR[year] === "object" ? mineR[year] : {};
+    return {
+      ...d,
+      retro: {
+        ...cur,
+        [person]: {
+          ...mineR,
+          [year]: {
+            ...yr,
+            [key]: value
+          }
+        }
+      }
+    };
+  });
   const myQuotes = data.quotes && Array.isArray(data.quotes[person]) ? data.quotes[person] : [];
   const setMyQuotes = updater => setData(d => {
     const cur = d.quotes || {};
@@ -398,7 +430,24 @@ function App({
   }) : section === "quotes" ? /*#__PURE__*/React.createElement(Quotes, {
     quotes: myQuotes,
     setQuotes: setMyQuotes
-  }) : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
+    year: year,
+    view: view12,
+    setView: setView12
+  }), /*#__PURE__*/React.createElement(WhyIWork, {
+    content: window.RETRO_CONTENT(year, cats),
+    answers: retroAnswers,
+    onChange: setRetroField,
+    top: /*#__PURE__*/React.createElement(YearGlance, {
+      year: year,
+      goals: mine,
+      cats: cats
+    })
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, section === "12m" && person === "matthew" ? /*#__PURE__*/React.createElement(YearViews, {
+    year: year,
+    view: view12,
+    setView: setView12
+  }) : null, /*#__PURE__*/React.createElement("div", {
     className: "summary"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stat"
@@ -980,46 +1029,124 @@ function LegacyWhoAmI({
 }
 
 // A summary card built from the person's own answers (nothing personal lives in the repo).
+// cfg.blocks: [{ key, label, empty, style: "chips" | "quote" | "list" | "text" }]; cfg.extras: [{ key, label }].
 function LiveSummary({
   cfg,
   answers,
   prefix
 }) {
   const get = k => String(answers[prefix + k] || "").trim();
-  const values = get(cfg.values.key).split(/[\n,;]+/).map(v => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
-  const why = get(cfg.why.key);
+  const items = (t, sep) => t.split(sep).map(v => v.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim()).filter(Boolean);
   const extras = (cfg.extras || []).map(x => ({
     ...x,
     text: get(x.key)
   })).filter(x => x.text);
+  const block = b => {
+    const t = get(b.key);
+    let body;
+    if (!t) body = /*#__PURE__*/React.createElement("p", {
+      className: "ls-empty"
+    }, b.empty);else if (b.style === "chips") body = /*#__PURE__*/React.createElement("div", {
+      className: "ls-values"
+    }, items(t, /[\n,;]+/).map((v, i) => /*#__PURE__*/React.createElement("span", {
+      className: "ls-value",
+      key: i
+    }, v)));else if (b.style === "list") body = /*#__PURE__*/React.createElement("ol", {
+      className: "ls-list"
+    }, items(t, /\n+/).map((v, i) => /*#__PURE__*/React.createElement("li", {
+      key: i
+    }, v)));else if (b.style === "quote") body = /*#__PURE__*/React.createElement("div", {
+      className: "ls-quote"
+    }, "\u201C", t, "\u201D");else body = /*#__PURE__*/React.createElement("p", {
+      className: "ls-text"
+    }, t);
+    return /*#__PURE__*/React.createElement("div", {
+      className: "ls-block",
+      key: b.key
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "ls-label"
+    }, b.label), body);
+  };
   return /*#__PURE__*/React.createElement("section", {
     className: "ww-summary live-summary"
   }, /*#__PURE__*/React.createElement("h3", null, cfg.title), /*#__PURE__*/React.createElement("p", {
     className: "ww-summary-intro"
-  }, cfg.intro), /*#__PURE__*/React.createElement("div", {
-    className: "ls-label"
-  }, cfg.values.label), values.length ? /*#__PURE__*/React.createElement("div", {
-    className: "ls-values"
-  }, values.map((v, i) => /*#__PURE__*/React.createElement("span", {
-    className: "ls-value",
-    key: i
-  }, v))) : /*#__PURE__*/React.createElement("p", {
-    className: "ls-empty"
-  }, cfg.values.empty), /*#__PURE__*/React.createElement("div", {
-    className: "ww-summary-compass"
-  }, /*#__PURE__*/React.createElement("span", null, cfg.why.label), why ? "“" + why + "”" : /*#__PURE__*/React.createElement("em", {
-    className: "ls-empty"
-  }, cfg.why.empty)), extras.length ? /*#__PURE__*/React.createElement("ul", {
+  }, cfg.intro), cfg.blocks.map(block), extras.length ? /*#__PURE__*/React.createElement("ul", {
     className: "ww-summary-list ls-extras"
   }, extras.map(x => /*#__PURE__*/React.createElement("li", {
     key: x.key
   }, /*#__PURE__*/React.createElement("strong", null, x.label), " \u2014 ", x.text))) : null);
 }
+
+// Goals | Year-in-review switch under the Twelve Month Goals for the selected year.
+function YearViews({
+  year,
+  view,
+  setView
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "year-views"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: view === "goals" ? "active" : "",
+    onClick: () => setView("goals")
+  }, year, " Goals"), /*#__PURE__*/React.createElement("button", {
+    className: view === "review" ? "active" : "",
+    onClick: () => setView("review")
+  }, year, " in Review"));
+}
+
+// Scoreboard of the year's goals by pillar, shown at the top of the review.
+function YearGlance({
+  year,
+  goals,
+  cats
+}) {
+  const rows = cats.map(c => {
+    const g = goals.filter(x => x.category === c.id);
+    return {
+      c,
+      total: g.length,
+      done: g.filter(x => x.status === "done").length,
+      missed: g.filter(x => x.status === "missed").length
+    };
+  }).filter(r => r.total);
+  const total = goals.length,
+    done = goals.filter(x => x.status === "done").length;
+  return /*#__PURE__*/React.createElement("section", {
+    className: "ww-summary year-glance"
+  }, /*#__PURE__*/React.createElement("h3", null, year, " scoreboard"), total ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro"
+  }, done, " of ", total, " goals done (", Math.round(done / total * 100), "%). Use this as a prompt, not a verdict."), /*#__PURE__*/React.createElement("div", {
+    className: "yg-rows"
+  }, rows.map(r => /*#__PURE__*/React.createElement("div", {
+    className: "yg-row",
+    key: r.c.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "yg-name"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "dot",
+    style: {
+      background: r.c.color
+    }
+  }), r.c.name), /*#__PURE__*/React.createElement("span", {
+    className: "yg-bar"
+  }, /*#__PURE__*/React.createElement("i", {
+    style: {
+      width: r.done / r.total * 100 + "%",
+      background: r.c.color
+    }
+  })), /*#__PURE__*/React.createElement("span", {
+    className: "yg-num"
+  }, r.done, "/", r.total, " done", r.missed ? " · " + r.missed + " missed" : ""))))) : /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro"
+  }, "No goals recorded for ", year, ". You can still reflect on the year."));
+}
 function WhyIWork({
   content,
   answers,
   onChange,
-  prefix = ""
+  prefix = "",
+  top = null
 }) {
   if (!content) return null;
   const field = (key, placeholder) => /*#__PURE__*/React.createElement("textarea", {
@@ -1060,7 +1187,7 @@ function WhyIWork({
     key: i
   }, /*#__PURE__*/React.createElement("strong", null, p.label), " \u2014 ", p.text))), /*#__PURE__*/React.createElement("div", {
     className: "ww-summary-compass"
-  }, /*#__PURE__*/React.createElement("span", null, "Your compass, in your words"), "\u201C", content.summary.compass, "\u201D")) : null, content.liveSummary ? /*#__PURE__*/React.createElement(LiveSummary, {
+  }, /*#__PURE__*/React.createElement("span", null, "Your compass, in your words"), "\u201C", content.summary.compass, "\u201D")) : null, top, content.liveSummary ? /*#__PURE__*/React.createElement(LiveSummary, {
     cfg: content.liveSummary,
     answers: answers,
     prefix: prefix

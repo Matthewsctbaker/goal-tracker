@@ -182,8 +182,10 @@ window.LIFE_CONTENT = {
   liveSummary: {
     title: "Your WHY — at a glance",
     intro: "This fills in as you answer. Your core values come from Section 4's Name it, and your WHY sentence from Section 11's Name it.",
-    values: { key: "s4_name", label: "Your core values", empty: "Not written yet. Name your 3–5 core values in Section 4, separated by commas." },
-    why: { key: "s10_name", label: "Your WHY, in one sentence", empty: "Not written yet. Write it in Section 11 as “To [your contribution] so that [the impact it has].”" },
+    blocks: [
+      { key: "s4_name", style: "chips", label: "Your core values", empty: "Not written yet. Name your 3–5 core values in Section 4, separated by commas." },
+      { key: "s10_name", style: "quote", label: "Your WHY, in one sentence", empty: "Not written yet. Write it in Section 11 as “To [your contribution] so that [the impact it has].”" },
+    ],
     extras: [
       { key: "s13_name", label: "Your HOWs" },
       { key: "s11_name", label: "Your mission" },
