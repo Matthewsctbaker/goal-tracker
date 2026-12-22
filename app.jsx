@@ -665,13 +665,23 @@ function WhyIWork({ content, answers, onChange, prefix = "" }) {
   if (!content) return null;
   const field = (key, placeholder) => (
     <textarea className="wa-input ww-input" value={answers[prefix + key] || ""}
-      onChange={(e) => onChange(prefix + key, e.target.value)} placeholder={placeholder || "Your answer…"} />
+      onChange={(e) => { onChange(prefix + key, e.target.value); onChange(prefix + "updatedAt", Date.now()); }}
+      placeholder={placeholder || "Your answer…"} />
   );
+  const stamp = answers[prefix + "updatedAt"];
+  const stampText = stamp
+    ? new Date(stamp).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+    : "Not dated yet";
   return (
     <React.Fragment>
     <div className="whoami whywork ww-top">
       <div className="whoami-head">
-        <h2>{content.title}</h2>
+        <div className="ww-head-row">
+          <h2>{content.title}</h2>
+          <span className="ww-stamp" title={stamp ? "Last time you edited an answer in this questionnaire" : "The date appears the next time you edit an answer"}>
+            Last updated<strong>{stampText}</strong>
+          </span>
+        </div>
         <p>{content.intro}</p>
         <p className="ww-howto"><strong>How to use:</strong> {content.howto}</p>
       </div>

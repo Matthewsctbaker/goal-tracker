@@ -1025,14 +1025,30 @@ function WhyIWork({
   const field = (key, placeholder) => /*#__PURE__*/React.createElement("textarea", {
     className: "wa-input ww-input",
     value: answers[prefix + key] || "",
-    onChange: e => onChange(prefix + key, e.target.value),
+    onChange: e => {
+      onChange(prefix + key, e.target.value);
+      onChange(prefix + "updatedAt", Date.now());
+    },
     placeholder: placeholder || "Your answer…"
   });
+  const stamp = answers[prefix + "updatedAt"];
+  const stampText = stamp ? new Date(stamp).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }) : "Not dated yet";
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "whoami whywork ww-top"
   }, /*#__PURE__*/React.createElement("div", {
     className: "whoami-head"
-  }, /*#__PURE__*/React.createElement("h2", null, content.title), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ww-head-row"
+  }, /*#__PURE__*/React.createElement("h2", null, content.title), /*#__PURE__*/React.createElement("span", {
+    className: "ww-stamp",
+    title: stamp ? "Last time you edited an answer in this questionnaire" : "The date appears the next time you edit an answer"
+  }, "Last updated", /*#__PURE__*/React.createElement("strong", null, stampText))), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
     className: "ww-howto"
   }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto)), content.summary ? /*#__PURE__*/React.createElement("section", {
     className: "ww-summary"
