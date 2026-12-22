@@ -436,12 +436,12 @@ function TimelineView({ cats, visible, mode, onEdit }) {
   } else {
     cols = MONTHS.slice(1).map((m, i) => ({ key: m, label: m, match: (x) => x.month === i + 1 }));
   }
-  const minWidth = 150 + cols.length * 100;
+  const minWidth = 170 + cols.length * 110;
 
   return (
     <div className="tl-wrap">
       <div className="tl-grid"
-        style={{ gridTemplateColumns: "150px repeat(" + cols.length + ", minmax(100px, 1fr))", minWidth: minWidth + "px" }}>
+        style={{ gridTemplateColumns: "170px repeat(" + cols.length + ", minmax(110px, 1fr))", minWidth: minWidth + "px" }}>
         <div className="tl-corner" />
         {cols.map((col) => <div key={col.key} className="tl-col-head">{col.label}</div>)}
         {rows.map((c) => (

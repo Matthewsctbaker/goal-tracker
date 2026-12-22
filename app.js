@@ -679,13 +679,13 @@ function TimelineView({
       match: x => x.month === i + 1
     }));
   }
-  const minWidth = 150 + cols.length * 100;
+  const minWidth = 170 + cols.length * 110;
   return /*#__PURE__*/React.createElement("div", {
     className: "tl-wrap"
   }, /*#__PURE__*/React.createElement("div", {
     className: "tl-grid",
     style: {
-      gridTemplateColumns: "150px repeat(" + cols.length + ", minmax(100px, 1fr))",
+      gridTemplateColumns: "170px repeat(" + cols.length + ", minmax(110px, 1fr))",
       minWidth: minWidth + "px"
     }
   }, /*#__PURE__*/React.createElement("div", {
