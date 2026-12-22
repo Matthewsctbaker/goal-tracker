@@ -57,7 +57,10 @@ body::before {
 /* Brighter, more colourful mountains behind the app */
 body::before { filter: saturate(1.35) brightness(1.08); }
 
-#root { max-width: 1080px; margin: 0 auto; padding: 20px 16px 80px; }
+/* Wider body: 1080px plus half of the leftover margin on each side. */
+#root { max-width: calc(540px + 50vw); margin: 0 auto; padding: 20px 16px 80px; }
+/* Keep the questionnaires and quotes at a readable line length. */
+.whoami:not(.legacy-answers) { max-width: 1080px; margin-left: auto; margin-right: auto; }
 
 /* ---------- Header ---------- */
 .app-head { margin-bottom: 18px; }
