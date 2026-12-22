@@ -1,7 +1,7 @@
 // Content for the "Who am I?" questionnaire tab: a story arc through life outside
 // work, ending in purpose, mission and vision. Same shape as WORK_CONTENT.
 window.LIFE_CONTENT = {
-  title: "Who Am I? — Your Life Story",
+  title: "Turn Down & Tune In: What Is My Why?",
   intro: "Outside of work: the moments, people and places that make you, you. Tell the story, feel it, name it. Inspired by Simon Sinek's Find Your Why: start with WHY (your purpose), then HOW (the way you act at your best), then WHAT (what you do). After each part, read your stories to someone you trust and ask them what themes they hear; others often spot them before you do.",
   howto: "Recall a specific moment → feel it → name it in one word → share it and listen for themes.",
   parts: [

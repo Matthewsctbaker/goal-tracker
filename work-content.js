@@ -1,6 +1,6 @@
 // Content for the "Why I work" questionnaire tab.
 window.WORK_CONTENT = {
-  title: "Turn Down & Tune In — Your Work",
+  title: "Turn Down & Tune In: Your Work, Your Passion",
   intro: "Quiet the noise, find what lights you up. Naming the elements of work that make you happy.",
   howto: "Recall a specific moment → feel it → name it in one word.",
   parts: [
