@@ -29,19 +29,19 @@ function loadLocalDoc() {
     if (raw) {
       const s = JSON.parse(raw);
       return { goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
-               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {}, retro: s.retro || {} };
+               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {}, retro: s.retro || {}, books: s.books || {} };
     }
   } catch (e) { /* ignore */ }
-  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {}, retro: {} };
+  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {} };
 }
 function saveLocalDoc(data) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, retro: data.retro, seedVersion: window.SEED_VERSION })); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, retro: data.retro, books: data.books, seedVersion: window.SEED_VERSION })); }
   catch (e) { /* ignore */ }
 }
 
 // ---------- store: Firestore when signed in, else localStorage ----------
 function useCloudDoc(user) {
-  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {}, retro: {} } : loadLocalDoc()));
+  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {} } : loadLocalDoc()));
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
   const ready = useRef(false);
@@ -56,11 +56,11 @@ function useCloudDoc(user) {
         if (snap.exists) {
           const d = snap.data();
           skipWrite.current = true;
-          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {}, retro: d.retro || {} });
+          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {}, retro: d.retro || {}, books: d.books || {} });
           ready.current = true;
           setSync("synced");
         } else {
-          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, retro: {}, updatedAt: Date.now() });
+          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {}, updatedAt: Date.now() });
         }
       },
       () => setSync("offline")
@@ -76,7 +76,7 @@ function useCloudDoc(user) {
     if (!ready.current) return;
     setSync("saving");
     const t = setTimeout(() => {
-      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, retro: data.retro || {}, updatedAt: Date.now() })
+      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, retro: data.retro || {}, books: data.books || {}, updatedAt: Date.now() })
         .then(() => setSync("synced"))
         .catch(() => setSync("offline"));
     }, 400);
@@ -230,6 +230,12 @@ function App({ user, onSignOut }) {
     return { ...d, retro: { ...cur, [person]: { ...mineR, [year]: { ...yr, [key]: value } } } };
   });
 
+  const myBooks = (data.books && Array.isArray(data.books[person])) ? data.books[person] : [];
+  const setMyBooks = (updater) => setData((d) => {
+    const cur = d.books || {};
+    const list = Array.isArray(cur[person]) ? cur[person] : [];
+    return { ...d, books: { ...cur, [person]: updater(list) } };
+  });
   const myQuotes = (data.quotes && Array.isArray(data.quotes[person])) ? data.quotes[person] : [];
   const setMyQuotes = (updater) => setData((d) => {
     const cur = d.quotes || {};
@@ -243,6 +249,7 @@ function App({ user, onSignOut }) {
     { id: "whoami", label: "My Why" },
     { id: "work", label: "My Passion" },
     { id: "quotes", label: "Quotes" },
+    { id: "books", label: "Books" },
   ];
 
   return (
@@ -290,6 +297,8 @@ function App({ user, onSignOut }) {
         <WhyIWork content={window.WORK_CONTENT} answers={workAnswers} onChange={setWorkField} />
       ) : section === "quotes" ? (
         <Quotes quotes={myQuotes} setQuotes={setMyQuotes} />
+      ) : section === "books" ? (
+        <Books books={myBooks} setBooks={setMyBooks} />
       ) : section === "12m" && person === "matthew" && view12 === "review" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
@@ -859,6 +868,110 @@ function Quotes({ quotes, setQuotes }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// Books read, grouped by year (newest first). books[person] = [{ id, title, author, year, added }].
+function Books({ books, setBooks }) {
+  const thisYear = new Date().getFullYear();
+  const blank = { title: "", author: "", year: String(thisYear) };
+  const [form, setForm] = useState(blank);
+  const [editId, setEditId] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [msg, setMsg] = useState("");
+  const yr = parseInt(form.year, 10);
+  const canSave = form.title.trim().length > 0 && yr > 1900 && yr < 3000;
+  const newId = () => "b-" + Date.now() + "-" + Math.floor(Math.random() * 1e6);
+  const keyOf = (b) => b.year + "|" + String(b.title).trim().toLowerCase();
+
+  function save() {
+    if (!canSave) return;
+    const b = { title: form.title.trim(), author: form.author.trim(), year: yr };
+    if (editId) setBooks((list) => list.map((x) => (x.id === editId ? { ...x, ...b } : x)));
+    else setBooks((list) => [...list, { ...b, id: newId(), added: Date.now() }]);
+    setForm({ ...blank, year: form.year }); setEditId(null);
+  }
+  function edit(b) { setForm({ title: b.title, author: b.author || "", year: String(b.year) }); setEditId(b.id); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function remove(id) { if (confirm("Delete this book?")) setBooks((list) => list.filter((x) => x.id !== id)); }
+  function doImport() {
+    let list;
+    try { list = JSON.parse(raw); } catch (e) { setMsg("That isn't valid JSON."); return; }
+    if (!Array.isArray(list)) { setMsg("Paste a list: [ { \"title\": \"…\", \"year\": 2024 } ]"); return; }
+    let added = 0, skipped = 0;
+    setBooks((cur) => {
+      const seen = new Set(cur.map(keyOf)); const out = cur.slice();
+      const now = Date.now();
+      list.forEach((x, i) => {
+        const b = { title: String((x && x.title) || "").trim(), author: String((x && x.author) || "").trim(), year: parseInt(x && x.year, 10) };
+        if (!b.title || !(b.year > 1900)) { skipped++; return; }
+        // The same title can be read again in a later year, so duplicates are checked per year.
+        if (seen.has(keyOf(b))) { skipped++; return; }
+        seen.add(keyOf(b)); out.push({ ...b, id: newId() + "-" + i, added: now, order: i }); added++;
+      });
+      return out;
+    });
+    setMsg("Added " + added + (skipped ? ", skipped " + skipped + " (already there or missing a title/year)" : "") + ".");
+    setRaw("");
+  }
+
+  const years = Array.from(new Set(books.map((b) => b.year))).sort((a, b) => b - a);
+  const inYear = (y) => books.filter((b) => b.year === y).sort((a, b) => (a.added || 0) - (b.added || 0) || (a.order || 0) - (b.order || 0));
+
+  return (
+    <div className="whoami books">
+      <div className="whoami-head">
+        <div className="ww-head-row">
+          <h2>Books</h2>
+          <span className="ww-stamp">Total read<strong>{books.length} {books.length === 1 ? "book" : "books"}</strong></span>
+        </div>
+        <p>Every book you've read, year by year.</p>
+      </div>
+
+      <div className="q-form-row b-form">
+        <input className="wa-input b-title-input" value={form.title} placeholder="Book title"
+          onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        <input className="wa-input b-author-input" value={form.author} placeholder="Author (optional)"
+          onChange={(e) => setForm((f) => ({ ...f, author: e.target.value }))}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        <input className="wa-input b-year-input" value={form.year} inputMode="numeric" aria-label="Year read"
+          onChange={(e) => setForm((f) => ({ ...f, year: e.target.value.replace(/[^0-9]/g, "").slice(0, 4) }))}
+          onKeyDown={(e) => { if (e.key === "Enter") save(); }} />
+        {editId && <button className="btn-import" onClick={() => { setForm(blank); setEditId(null); }}>Cancel</button>}
+        <button className="btn-add" disabled={!canSave} onClick={save}>{editId ? "Save" : "+ Add book"}</button>
+        {!editId && <button className="btn-import" onClick={() => { setImporting((v) => !v); setMsg(""); }}>Import</button>}
+      </div>
+
+      {importing && (
+        <div className="b-import">
+          <textarea className="wa-input" value={raw} placeholder='[ { "title": "Atomic Habits", "year": 2024 } ]' onChange={(e) => setRaw(e.target.value)} />
+          <div className="q-form-row">
+            <span className="b-import-note">{msg || "Paste a list of books as JSON. Books already in that year are skipped."}</span>
+            <button className="btn-add" disabled={!raw.trim()} onClick={doImport}>Import books</button>
+          </div>
+        </div>
+      )}
+
+      {books.length === 0 ? (
+        <div className="empty"><div className="big">📚</div><div>No books yet — add your first one above.</div></div>
+      ) : years.map((y) => (
+        <section className="b-year" key={y}>
+          <h3 className="b-year-title">{y}<span>{inYear(y).length} {inYear(y).length === 1 ? "book" : "books"}</span></h3>
+          <ol className="b-list">
+            {inYear(y).map((b) => (
+              <li className={"b-item" + (b.id === editId ? " editing" : "")} key={b.id}>
+                <span className="b-text"><span className="b-title">{b.title}</span>{b.author ? <span className="b-author"> — {b.author}</span> : null}</span>
+                <span className="q-actions b-actions">
+                  <button onClick={() => edit(b)}>Edit</button>
+                  <button className="q-del" onClick={() => remove(b.id)}>Delete</button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   );
 }

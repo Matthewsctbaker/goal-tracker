@@ -473,6 +473,27 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .q-actions button { border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .q-actions button:hover { color: var(--ink); background: var(--line); }
 .q-actions .q-del:hover { color: var(--missed); }
+/* Books */
+.b-form { margin-bottom: 14px; }
+.b-title-input { flex: 2; min-width: 200px; min-height: 0 !important; }
+.b-author-input { flex: 1; min-width: 160px; min-height: 0 !important; }
+.b-year-input { width: 80px; flex: none; min-height: 0 !important; text-align: center; }
+.b-import { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+.b-import textarea { min-height: 110px; font-family: ui-monospace, monospace; font-size: 13px; }
+.b-import-note { flex: 1; color: var(--muted); font-size: 13px; }
+.b-year { border-top: 2px solid var(--line); padding-top: 12px; margin-top: 14px; }
+.b-year-title { margin: 0 0 8px; font-size: 20px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; }
+.b-year-title span { font-size: 13px; font-weight: 700; color: var(--muted); }
+.b-list { margin: 0; padding-left: 28px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 24px; }
+.b-item { padding: 5px 0; font-size: 15px; line-height: 1.4; }
+.b-item.editing .b-title { color: var(--active); }
+.b-text { margin-right: 4px; }
+.b-title { font-weight: 600; }
+.b-author { color: var(--muted); }
+.b-item { position: relative; }
+.b-actions { position: absolute; right: 0; top: 2px; display: inline-flex; margin: 0; padding: 0 0 0 6px; background: var(--card); opacity: 0; transition: opacity .1s; }
+.b-item:hover .b-actions, .b-item:focus-within .b-actions { opacity: 1; }
+@media (hover: none) { .b-actions { opacity: 1; } }
 
 /* ---------- Who am I: earlier answers ---------- */
 .legacy-answers { margin-top: 18px; }

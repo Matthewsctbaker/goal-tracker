@@ -48,7 +48,8 @@ function loadLocalDoc() {
         whoami: s.whoami || {},
         whywork: s.whywork || {},
         quotes: s.quotes || {},
-        retro: s.retro || {}
+        retro: s.retro || {},
+        books: s.books || {}
       };
     }
   } catch (e) {/* ignore */}
@@ -57,7 +58,8 @@ function loadLocalDoc() {
     whoami: {},
     whywork: {},
     quotes: {},
-    retro: {}
+    retro: {},
+    books: {}
   };
 }
 function saveLocalDoc(data) {
@@ -68,6 +70,7 @@ function saveLocalDoc(data) {
       whywork: data.whywork,
       quotes: data.quotes,
       retro: data.retro,
+      books: data.books,
       seedVersion: window.SEED_VERSION
     }));
   } catch (e) {/* ignore */}
@@ -80,7 +83,8 @@ function useCloudDoc(user) {
     whoami: {},
     whywork: {},
     quotes: {},
-    retro: {}
+    retro: {},
+    books: {}
   } : loadLocalDoc());
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
@@ -100,7 +104,8 @@ function useCloudDoc(user) {
           whoami: d.whoami || {},
           whywork: d.whywork || {},
           quotes: d.quotes || {},
-          retro: d.retro || {}
+          retro: d.retro || {},
+          books: d.books || {}
         });
         ready.current = true;
         setSync("synced");
@@ -111,6 +116,7 @@ function useCloudDoc(user) {
           whywork: {},
           quotes: {},
           retro: {},
+          books: {},
           updatedAt: Date.now()
         });
       }
@@ -135,6 +141,7 @@ function useCloudDoc(user) {
         whywork: data.whywork,
         quotes: data.quotes || {},
         retro: data.retro || {},
+        books: data.books || {},
         updatedAt: Date.now()
       }).then(() => setSync("synced")).catch(() => setSync("offline"));
     }, 400);
@@ -348,6 +355,18 @@ function App({
       }
     };
   });
+  const myBooks = data.books && Array.isArray(data.books[person]) ? data.books[person] : [];
+  const setMyBooks = updater => setData(d => {
+    const cur = d.books || {};
+    const list = Array.isArray(cur[person]) ? cur[person] : [];
+    return {
+      ...d,
+      books: {
+        ...cur,
+        [person]: updater(list)
+      }
+    };
+  });
   const myQuotes = data.quotes && Array.isArray(data.quotes[person]) ? data.quotes[person] : [];
   const setMyQuotes = updater => setData(d => {
     const cur = d.quotes || {};
@@ -375,6 +394,9 @@ function App({
   }, {
     id: "quotes",
     label: "Quotes"
+  }, {
+    id: "books",
+    label: "Books"
   }];
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("header", {
     className: "app-head"
@@ -430,6 +452,9 @@ function App({
   }) : section === "quotes" ? /*#__PURE__*/React.createElement(Quotes, {
     quotes: myQuotes,
     setQuotes: setMyQuotes
+  }) : section === "books" ? /*#__PURE__*/React.createElement(Books, {
+    books: myBooks,
+    setBooks: setMyBooks
   }) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
     year: year,
     view: view12,
@@ -1338,6 +1363,216 @@ function Quotes({
     className: "q-del",
     onClick: () => remove(q.id)
   }, "Delete"))))));
+}
+
+// Books read, grouped by year (newest first). books[person] = [{ id, title, author, year, added }].
+function Books({
+  books,
+  setBooks
+}) {
+  const thisYear = new Date().getFullYear();
+  const blank = {
+    title: "",
+    author: "",
+    year: String(thisYear)
+  };
+  const [form, setForm] = useState(blank);
+  const [editId, setEditId] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [msg, setMsg] = useState("");
+  const yr = parseInt(form.year, 10);
+  const canSave = form.title.trim().length > 0 && yr > 1900 && yr < 3000;
+  const newId = () => "b-" + Date.now() + "-" + Math.floor(Math.random() * 1e6);
+  const keyOf = b => b.year + "|" + String(b.title).trim().toLowerCase();
+  function save() {
+    if (!canSave) return;
+    const b = {
+      title: form.title.trim(),
+      author: form.author.trim(),
+      year: yr
+    };
+    if (editId) setBooks(list => list.map(x => x.id === editId ? {
+      ...x,
+      ...b
+    } : x));else setBooks(list => [...list, {
+      ...b,
+      id: newId(),
+      added: Date.now()
+    }]);
+    setForm({
+      ...blank,
+      year: form.year
+    });
+    setEditId(null);
+  }
+  function edit(b) {
+    setForm({
+      title: b.title,
+      author: b.author || "",
+      year: String(b.year)
+    });
+    setEditId(b.id);
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  }
+  function remove(id) {
+    if (confirm("Delete this book?")) setBooks(list => list.filter(x => x.id !== id));
+  }
+  function doImport() {
+    let list;
+    try {
+      list = JSON.parse(raw);
+    } catch (e) {
+      setMsg("That isn't valid JSON.");
+      return;
+    }
+    if (!Array.isArray(list)) {
+      setMsg("Paste a list: [ { \"title\": \"…\", \"year\": 2024 } ]");
+      return;
+    }
+    let added = 0,
+      skipped = 0;
+    setBooks(cur => {
+      const seen = new Set(cur.map(keyOf));
+      const out = cur.slice();
+      const now = Date.now();
+      list.forEach((x, i) => {
+        const b = {
+          title: String(x && x.title || "").trim(),
+          author: String(x && x.author || "").trim(),
+          year: parseInt(x && x.year, 10)
+        };
+        if (!b.title || !(b.year > 1900)) {
+          skipped++;
+          return;
+        }
+        // The same title can be read again in a later year, so duplicates are checked per year.
+        if (seen.has(keyOf(b))) {
+          skipped++;
+          return;
+        }
+        seen.add(keyOf(b));
+        out.push({
+          ...b,
+          id: newId() + "-" + i,
+          added: now,
+          order: i
+        });
+        added++;
+      });
+      return out;
+    });
+    setMsg("Added " + added + (skipped ? ", skipped " + skipped + " (already there or missing a title/year)" : "") + ".");
+    setRaw("");
+  }
+  const years = Array.from(new Set(books.map(b => b.year))).sort((a, b) => b - a);
+  const inYear = y => books.filter(b => b.year === y).sort((a, b) => (a.added || 0) - (b.added || 0) || (a.order || 0) - (b.order || 0));
+  return /*#__PURE__*/React.createElement("div", {
+    className: "whoami books"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "whoami-head"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ww-head-row"
+  }, /*#__PURE__*/React.createElement("h2", null, "Books"), /*#__PURE__*/React.createElement("span", {
+    className: "ww-stamp"
+  }, "Total read", /*#__PURE__*/React.createElement("strong", null, books.length, " ", books.length === 1 ? "book" : "books"))), /*#__PURE__*/React.createElement("p", null, "Every book you've read, year by year.")), /*#__PURE__*/React.createElement("div", {
+    className: "q-form-row b-form"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "wa-input b-title-input",
+    value: form.title,
+    placeholder: "Book title",
+    onChange: e => setForm(f => ({
+      ...f,
+      title: e.target.value
+    })),
+    onKeyDown: e => {
+      if (e.key === "Enter") save();
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "wa-input b-author-input",
+    value: form.author,
+    placeholder: "Author (optional)",
+    onChange: e => setForm(f => ({
+      ...f,
+      author: e.target.value
+    })),
+    onKeyDown: e => {
+      if (e.key === "Enter") save();
+    }
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "wa-input b-year-input",
+    value: form.year,
+    inputMode: "numeric",
+    "aria-label": "Year read",
+    onChange: e => setForm(f => ({
+      ...f,
+      year: e.target.value.replace(/[^0-9]/g, "").slice(0, 4)
+    })),
+    onKeyDown: e => {
+      if (e.key === "Enter") save();
+    }
+  }), editId && /*#__PURE__*/React.createElement("button", {
+    className: "btn-import",
+    onClick: () => {
+      setForm(blank);
+      setEditId(null);
+    }
+  }, "Cancel"), /*#__PURE__*/React.createElement("button", {
+    className: "btn-add",
+    disabled: !canSave,
+    onClick: save
+  }, editId ? "Save" : "+ Add book"), !editId && /*#__PURE__*/React.createElement("button", {
+    className: "btn-import",
+    onClick: () => {
+      setImporting(v => !v);
+      setMsg("");
+    }
+  }, "Import")), importing && /*#__PURE__*/React.createElement("div", {
+    className: "b-import"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    className: "wa-input",
+    value: raw,
+    placeholder: "[ { \"title\": \"Atomic Habits\", \"year\": 2024 } ]",
+    onChange: e => setRaw(e.target.value)
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "q-form-row"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "b-import-note"
+  }, msg || "Paste a list of books as JSON. Books already in that year are skipped."), /*#__PURE__*/React.createElement("button", {
+    className: "btn-add",
+    disabled: !raw.trim(),
+    onClick: doImport
+  }, "Import books"))), books.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "empty"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "big"
+  }, "\uD83D\uDCDA"), /*#__PURE__*/React.createElement("div", null, "No books yet \u2014 add your first one above.")) : years.map(y => /*#__PURE__*/React.createElement("section", {
+    className: "b-year",
+    key: y
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "b-year-title"
+  }, y, /*#__PURE__*/React.createElement("span", null, inYear(y).length, " ", inYear(y).length === 1 ? "book" : "books")), /*#__PURE__*/React.createElement("ol", {
+    className: "b-list"
+  }, inYear(y).map(b => /*#__PURE__*/React.createElement("li", {
+    className: "b-item" + (b.id === editId ? " editing" : ""),
+    key: b.id
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "b-text"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "b-title"
+  }, b.title), b.author ? /*#__PURE__*/React.createElement("span", {
+    className: "b-author"
+  }, " \u2014 ", b.author) : null), /*#__PURE__*/React.createElement("span", {
+    className: "q-actions b-actions"
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => edit(b)
+  }, "Edit"), /*#__PURE__*/React.createElement("button", {
+    className: "q-del",
+    onClick: () => remove(b.id)
+  }, "Delete"))))))));
 }
 
 // ---------- Auth gate (Google sign-in when Firebase is configured) ----------
