@@ -532,3 +532,22 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .plan-m-label::placeholder { color: var(--ink); opacity: .75; }
 .plan-m-label:focus::placeholder { opacity: .35; }
 @media (max-width: 560px) { .plan-sum-row { grid-template-columns: 1fr; } }
+.plan-learn { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 18px; margin-top: 8px; }
+.plan-learn-item { font-size: 14px; line-height: 1.45; }
+.plan-note { margin-top: 10px; font-size: 13px; }
+.plan-open-review { margin-left: 6px; }
+.plan-hint { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--financial) 10%, transparent); font-size: 13px; line-height: 1.45; }
+.plan-hint-label { font-weight: 800; color: var(--financial); white-space: nowrap; }
+.plan-hint-text { flex: 1; min-width: 180px; white-space: pre-wrap; color: var(--ink); }
+.plan-hint-use { border: 1px solid var(--financial); background: transparent; color: var(--financial); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.plan-hint-use:hover { background: var(--financial); color: #fff; }
+.plan-recap { border: 1px solid var(--line); border-left: 4px solid; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; }
+.plan-recap-goals { display: flex; flex-direction: column; gap: 2px; }
+.plan-recap-done { color: var(--done); }
+.plan-recap-missed { color: var(--missed); }
+.plan-recap-open { color: var(--muted); }
+.plan-recap-k { font-weight: 700; color: var(--muted); }
+.plan-recap-drafts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.plan-draft { border: 1px dashed var(--active); background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.plan-draft:hover { background: var(--line); }
+.plan-draft.added { border-style: solid; border-color: var(--done); color: var(--done); cursor: default; }

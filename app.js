@@ -384,6 +384,15 @@ function App({
     };
   });
   const prevReview = data.retro && data.retro[person] && data.retro[person][year - 1] || {};
+  const prevGoals = goals.filter(x => x.person === person && horizonOf(x) === "12m" && (x.year || window.SEED_YEAR) === year - 1);
+  const openPrevReview = years.includes(year - 1) ? () => {
+    setYear(year - 1);
+    setView12("review");
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth"
+    });
+  } : null;
   const myBooks = data.books && Array.isArray(data.books[person]) ? data.books[person] : [];
   const setMyBooks = updater => setData(d => {
     const cur = d.books || {};
@@ -494,6 +503,8 @@ function App({
     plan: myPlan,
     setPlan: setMyPlan,
     prevReview: prevReview,
+    prevGoals: prevGoals,
+    openPrevReview: openPrevReview,
     onAddGoals: importGoals,
     existing: mine
   })) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
@@ -1452,6 +1463,8 @@ function PlanView({
   plan,
   setPlan,
   prevReview,
+  prevGoals,
+  openPrevReview,
   onAddGoals,
   existing
 }) {
@@ -1474,12 +1487,28 @@ function PlanView({
     ...g,
     ...patch
   } : g));
-  const addGoal = category => setGoalsP(gs => [...gs, {
+  // A drafted goal like "Go to the beach 6 times" becomes title "Go to the beach", 6, "times".
+  const parseDraft = t => {
+    const m = String(t || "").match(/^(.*\S)\s+(\d[\d,]*)\s+([A-Za-z]+)$/);
+    if (m) return {
+      title: m[1],
+      target: m[2].replace(/,/g, ""),
+      unit: m[3]
+    };
+    const n = String(t || "").match(/\b(\d[\d,]*)\b/);
+    return {
+      title: t || "",
+      target: n ? n[1].replace(/,/g, "") : "",
+      unit: ""
+    };
+  };
+  const addGoal = (category, title) => setGoalsP(gs => [...gs, {
     id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4),
     category,
-    title: "",
     target: "",
     unit: "",
+    ...parseDraft(title),
+    draft: title || "",
     rhythm: "spread",
     start: 1,
     end: 12,
@@ -1494,7 +1523,24 @@ function PlanView({
     placeholder: placeholder || "Your answer…",
     onChange: e => setAnswer(key, e.target.value)
   });
-  const section = (sec, key, extra) => /*#__PURE__*/React.createElement("div", {
+  // A past review answer shown under a question, with a button to copy it in.
+  const hint = (fieldKey, h) => {
+    const t = h && String(h.text || "").trim();
+    if (!t) return null;
+    const cur = String(answers[fieldKey] || "");
+    const used = cur.includes(t);
+    return /*#__PURE__*/React.createElement("div", {
+      className: "plan-hint"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "plan-hint-label"
+    }, h.label || "In your " + (year - 1) + " review"), /*#__PURE__*/React.createElement("span", {
+      className: "plan-hint-text"
+    }, t), !used && /*#__PURE__*/React.createElement("button", {
+      className: "plan-hint-use",
+      onClick: () => setAnswer(fieldKey, cur.trim() ? cur.trim() + "\n" + t : t)
+    }, cur.trim() ? "Add this" : "Use this"));
+  };
+  const section = (sec, key, extra, hints, before) => /*#__PURE__*/React.createElement("div", {
     className: "wa-item ww-section",
     key: key
   }, /*#__PURE__*/React.createElement("div", {
@@ -1505,16 +1551,29 @@ function PlanView({
     className: "wa-title"
   }, sec.title)), /*#__PURE__*/React.createElement("div", {
     className: "ww-primary"
-  }, sec.primary), sec.subs.map((sub, i) => /*#__PURE__*/React.createElement("div", {
+  }, sec.primary), before, sec.subs.map((sub, i) => /*#__PURE__*/React.createElement("div", {
     className: "ww-sub",
     key: i
   }, /*#__PURE__*/React.createElement("label", {
     className: "ww-sub-label"
-  }, sub), field(key + "_q" + i))), /*#__PURE__*/React.createElement("div", {
+  }, sub), hint(key + "_q" + i, hints && hints[i]), field(key + "_q" + i))), /*#__PURE__*/React.createElement("div", {
     className: "ww-sub"
   }, /*#__PURE__*/React.createElement("label", {
     className: "ww-sub-label ww-nameit-label"
-  }, "Name it: ", sec.nameit), field(key + "_name", "Name it…")), extra);
+  }, "Name it: ", sec.nameit), hint(key + "_name", hints && hints.name), field(key + "_name", "Name it…")), extra);
+  const R = prevReview || {};
+  const hasReview = Object.keys(R).some(k => k !== "updatedAt" && String(R[k] || "").trim());
+  const prevYear = year - 1;
+  const prevStats = cid => {
+    const g = (prevGoals || []).filter(x => x.category === cid);
+    return {
+      total: g.length,
+      done: g.filter(x => x.status === "done"),
+      missed: g.filter(x => x.status === "missed"),
+      open: g.filter(x => x.status !== "done" && x.status !== "missed")
+    };
+  };
+  const goalLesson = [R.s5_q1 && "What slipped and why: " + String(R.s5_q1).trim(), R.s5_name && "Lesson: " + String(R.s5_name).trim()].filter(Boolean).join("\n");
   const ready = goals.filter(g => String(g.title || "").trim());
   const toAdd = [];
   ready.forEach(g => {
@@ -1537,7 +1596,9 @@ function PlanView({
     hour: "numeric",
     minute: "2-digit"
   }) : "Not started";
-  const prevBits = [["Theme you chose", prevReview.s7_name], ["Top goals you drafted", prevReview.s8_name], ["Keep", prevReview.s6_q0], ["Stop", prevReview.s6_q1], ["Start", prevReview.s6_q2]].filter(x => String(x[1] || "").trim());
+  const learnings = [[prevYear + " in a word", R.s1_name], ["Biggest lesson", R.s2_name], ["Overall fulfilment", R.s4_q0], ["Strongest pillar / needs care", R.s3_name], ["Goal-setting lesson", R.s5_name], ["Keep", R.s6_q0], ["Stop", R.s6_q1], ["Start", R.s6_q2], ["The change that matters most", R.s6_name]].filter(x => String(x[1] || "").trim());
+  const prevTotal = (prevGoals || []).length,
+    prevDone = (prevGoals || []).filter(x => x.status === "done").length;
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "whoami whywork ww-top"
   }, /*#__PURE__*/React.createElement("div", {
@@ -1548,15 +1609,27 @@ function PlanView({
     className: "ww-stamp"
   }, "Last updated", /*#__PURE__*/React.createElement("strong", null, stamp))), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
     className: "ww-howto"
-  }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto)), prevBits.length ? /*#__PURE__*/React.createElement("section", {
+  }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto)), /*#__PURE__*/React.createElement("section", {
     className: "ww-summary plan-prev"
-  }, /*#__PURE__*/React.createElement("h3", null, "From your ", year - 1, " review"), /*#__PURE__*/React.createElement("ul", {
-    className: "ww-summary-list"
-  }, prevBits.map(([l, t]) => /*#__PURE__*/React.createElement("li", {
+  }, /*#__PURE__*/React.createElement("h3", null, "Learnings from ", prevYear), prevTotal ? /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro"
+  }, prevYear, " goals: ", prevDone, " of ", prevTotal, " done (", Math.round(prevDone / prevTotal * 100), "%). Each pillar below shows how it went.") : null, hasReview ? learnings.length ? /*#__PURE__*/React.createElement("div", {
+    className: "plan-learn"
+  }, learnings.map(([l, t]) => /*#__PURE__*/React.createElement("div", {
+    className: "plan-learn-item",
     key: l
-  }, /*#__PURE__*/React.createElement("strong", null, l), " \u2014 ", /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ls-label"
+  }, l), /*#__PURE__*/React.createElement("div", {
     className: "plan-pre"
-  }, t))))) : null, /*#__PURE__*/React.createElement("section", {
+  }, t)))) : null : /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro"
+  }, "You haven't done the ", prevYear, " review yet. Doing it first means your lessons, pillar scores and draft goals show up here to build on.", openPrevReview ? /*#__PURE__*/React.createElement(React.Fragment, null, " ", /*#__PURE__*/React.createElement("button", {
+    className: "btn-import plan-open-review",
+    onClick: openPrevReview
+  }, "Open the ", prevYear, " review")) : null), hasReview ? /*#__PURE__*/React.createElement("p", {
+    className: "ww-summary-intro plan-note"
+  }, "Your review answers also appear under the matching questions below. Tap Use this to bring one in.") : null), /*#__PURE__*/React.createElement("section", {
     className: "ww-summary live-summary plan-summary"
   }, /*#__PURE__*/React.createElement("h3", null, "Your ", year, " plan at a glance"), answers.s1_name ? /*#__PURE__*/React.createElement("div", {
     className: "ls-block"
@@ -1601,12 +1674,62 @@ function PlanView({
     className: "ww-part"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "ww-part-title"
-  }, "Part 1 \u2014 The Big Picture"), section(content.opening, "s1")), /*#__PURE__*/React.createElement("section", {
+  }, "Part 1 \u2014 The Big Picture"), section(content.opening, "s1", null, {
+    0: {
+      text: R.s7_q1
+    },
+    1: {
+      text: R.s7_q0
+    },
+    2: {
+      text: R.s7_q2 || R.s6_q1,
+      label: R.s7_q2 ? undefined : "Your " + prevYear + " Stop list"
+    },
+    name: {
+      text: R.s7_name
+    }
+  })), /*#__PURE__*/React.createElement("section", {
     className: "ww-part"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "ww-part-title"
-  }, "Part 2 \u2014 Your Pillars: yearly goals and milestones"), content.pillars.map(pl => {
+  }, "Part 2 \u2014 Your Pillars: yearly goals and milestones"), content.pillars.map((pl, pi) => {
     const c = cats.find(x => x.id === pl.id);
+    const ci = cats.findIndex(x => x.id === pl.id);
+    const st = prevStats(pl.id);
+    const draft = String(R["s8_q" + ci] || "").trim();
+    const draftLines = draft.split(/\n+/).map(x => x.replace(/^[-•*\d.)\s]+/, "").trim()).filter(Boolean);
+    const planned = new Set(goals.filter(g => g.category === pl.id).flatMap(g => [g.title, g.draft]).map(t => String(t || "").trim().toLowerCase()));
+    const recap = st.total || R["s3_q" + ci] || draft ? /*#__PURE__*/React.createElement("div", {
+      className: "plan-recap",
+      style: {
+        borderLeftColor: c.color
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "ls-label"
+    }, pl.title, " in ", prevYear), st.total ? /*#__PURE__*/React.createElement("div", {
+      className: "plan-recap-goals"
+    }, /*#__PURE__*/React.createElement("strong", null, st.done.length, " of ", st.total, " goals done"), st.done.length ? /*#__PURE__*/React.createElement("span", {
+      className: "plan-recap-done"
+    }, "\u2713 ", st.done.map(x => x.title).join(" · ")) : null, st.missed.length ? /*#__PURE__*/React.createElement("span", {
+      className: "plan-recap-missed"
+    }, "\u2717 ", st.missed.map(x => x.title).join(" · ")) : null, st.open.length ? /*#__PURE__*/React.createElement("span", {
+      className: "plan-recap-open"
+    }, "\u25CB ", st.open.map(x => x.title).join(" · ")) : null) : null, R["s3_q" + ci] ? /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("span", {
+      className: "plan-recap-k"
+    }, "Your score and why:"), " ", /*#__PURE__*/React.createElement("span", {
+      className: "plan-pre"
+    }, R["s3_q" + ci])) : null, draftLines.length ? /*#__PURE__*/React.createElement("div", {
+      className: "plan-recap-drafts"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "plan-recap-k"
+    }, "Goals you drafted in your review:"), draftLines.map(d => planned.has(d.toLowerCase()) ? /*#__PURE__*/React.createElement("span", {
+      className: "plan-draft added",
+      key: d
+    }, "\u2713 ", d) : /*#__PURE__*/React.createElement("button", {
+      className: "plan-draft",
+      key: d,
+      onClick: () => addGoal(pl.id, d)
+    }, "+ ", d))) : null) : null;
     return section(pl, "p_" + pl.id, /*#__PURE__*/React.createElement("div", {
       className: "plan-builder"
     }, /*#__PURE__*/React.createElement("div", {
@@ -1620,12 +1743,30 @@ function PlanView({
     })), /*#__PURE__*/React.createElement("button", {
       className: "btn-import",
       onClick: () => addGoal(pl.id)
-    }, "+ Add a ", pl.title, " goal")));
+    }, "+ Add a ", pl.title, " goal")), {
+      0: {
+        text: R["s3_q" + ci],
+        label: "Your " + prevYear + " score"
+      },
+      2: {
+        text: goalLesson,
+        label: "From your " + prevYear + " goal review"
+      }
+    }, recap);
   })), /*#__PURE__*/React.createElement("section", {
     className: "ww-part"
   }, /*#__PURE__*/React.createElement("h3", {
     className: "ww-part-title"
-  }, "Part 3 \u2014 Staying on Track"), section(content.closing, "s9"))));
+  }, "Part 3 \u2014 Staying on Track"), section(content.closing, "s9", null, {
+    2: {
+      text: R.s6_q0,
+      label: "What you said to keep doing"
+    },
+    name: {
+      text: R.s6_name,
+      label: "The change you said matters most"
+    }
+  }))));
 }
 function PlanGoal({
   g,

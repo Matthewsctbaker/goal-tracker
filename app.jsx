@@ -239,6 +239,8 @@ function App({ user, onSignOut }) {
     return { ...d, plan: { ...cur, [person]: { ...mineP, [year]: { ...updater(yr), updatedAt: Date.now() } } } };
   });
   const prevReview = (data.retro && data.retro[person] && data.retro[person][year - 1]) || {};
+  const prevGoals = goals.filter((x) => x.person === person && horizonOf(x) === "12m" && (x.year || window.SEED_YEAR) === year - 1);
+  const openPrevReview = years.includes(year - 1) ? () => { setYear(year - 1); setView12("review"); window.scrollTo({ top: 0, behavior: "smooth" }); } : null;
 
   const myBooks = (data.books && Array.isArray(data.books[person])) ? data.books[person] : [];
   const setMyBooks = (updater) => setData((d) => {
@@ -313,7 +315,7 @@ function App({ user, onSignOut }) {
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
           <PlanView year={year} cats={cats} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
-            onAddGoals={importGoals} existing={mine} />
+            prevGoals={prevGoals} openPrevReview={openPrevReview} onAddGoals={importGoals} existing={mine} />
         </React.Fragment>
       ) : section === "12m" && person === "matthew" && view12 === "review" ? (
         <React.Fragment>
@@ -923,7 +925,7 @@ function milestoneTitle(g, ms, i) {
   return ms.final ? t : t + ": step " + (i + 1);
 }
 
-function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing }) {
+function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevReview, onAddGoals, existing }) {
   const content = window.PLAN_CONTENT(year, cats);
   const answers = plan.answers || {};
   const goals = Array.isArray(plan.goals) ? plan.goals : [];
@@ -931,27 +933,58 @@ function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing 
   const setAnswer = (key, value) => setPlan((p) => ({ ...p, answers: { ...(p.answers || {}), [key]: value } }));
   const setGoalsP = (fn) => setPlan((p) => ({ ...p, goals: fn(Array.isArray(p.goals) ? p.goals : []) }));
   const updateGoal = (id, patch) => setGoalsP((gs) => gs.map((g) => (g.id === id ? { ...g, ...patch } : g)));
-  const addGoal = (category) => setGoalsP((gs) => [...gs, { id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), category, title: "", target: "", unit: "", rhythm: "spread", start: 1, end: 12, labels: {} }]);
+  // A drafted goal like "Go to the beach 6 times" becomes title "Go to the beach", 6, "times".
+  const parseDraft = (t) => {
+    const m = String(t || "").match(/^(.*\S)\s+(\d[\d,]*)\s+([A-Za-z]+)$/);
+    if (m) return { title: m[1], target: m[2].replace(/,/g, ""), unit: m[3] };
+    const n = String(t || "").match(/\b(\d[\d,]*)\b/);
+    return { title: t || "", target: n ? n[1].replace(/,/g, "") : "", unit: "" };
+  };
+  const addGoal = (category, title) => setGoalsP((gs) => [...gs, { id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), category, target: "", unit: "", ...parseDraft(title), draft: title || "", rhythm: "spread", start: 1, end: 12, labels: {} }]);
   const removeGoal = (id) => { if (confirm("Remove this goal from the plan? Goals already added to your " + year + " timeline stay there.")) setGoalsP((gs) => gs.filter((g) => g.id !== id)); };
 
   const field = (key, placeholder) => (
     <textarea className="wa-input ww-input" value={answers[key] || ""} placeholder={placeholder || "Your answer…"}
       onChange={(e) => setAnswer(key, e.target.value)} />
   );
-  const section = (sec, key, extra) => (
+  // A past review answer shown under a question, with a button to copy it in.
+  const hint = (fieldKey, h) => {
+    const t = h && String(h.text || "").trim();
+    if (!t) return null;
+    const cur = String(answers[fieldKey] || "");
+    const used = cur.includes(t);
+    return (
+      <div className="plan-hint">
+        <span className="plan-hint-label">{h.label || "In your " + (year - 1) + " review"}</span>
+        <span className="plan-hint-text">{t}</span>
+        {!used && <button className="plan-hint-use" onClick={() => setAnswer(fieldKey, cur.trim() ? cur.trim() + "\n" + t : t)}>{cur.trim() ? "Add this" : "Use this"}</button>}
+      </div>
+    );
+  };
+  const section = (sec, key, extra, hints, before) => (
     <div className="wa-item ww-section" key={key}>
       <div className="wa-sec"><span className="os-num">{sec.n}</span><span className="wa-title">{sec.title}</span></div>
       <div className="ww-primary">{sec.primary}</div>
+      {before}
       {sec.subs.map((sub, i) => (
-        <div className="ww-sub" key={i}><label className="ww-sub-label">{sub}</label>{field(key + "_q" + i)}</div>
+        <div className="ww-sub" key={i}><label className="ww-sub-label">{sub}</label>{hint(key + "_q" + i, hints && hints[i])}{field(key + "_q" + i)}</div>
       ))}
       <div className="ww-sub">
         <label className="ww-sub-label ww-nameit-label">Name it: {sec.nameit}</label>
+        {hint(key + "_name", hints && hints.name)}
         {field(key + "_name", "Name it…")}
       </div>
       {extra}
     </div>
   );
+  const R = prevReview || {};
+  const hasReview = Object.keys(R).some((k) => k !== "updatedAt" && String(R[k] || "").trim());
+  const prevYear = year - 1;
+  const prevStats = (cid) => {
+    const g = (prevGoals || []).filter((x) => x.category === cid);
+    return { total: g.length, done: g.filter((x) => x.status === "done"), missed: g.filter((x) => x.status === "missed"), open: g.filter((x) => x.status !== "done" && x.status !== "missed") };
+  };
+  const goalLesson = [R.s5_q1 && "What slipped and why: " + String(R.s5_q1).trim(), R.s5_name && "Lesson: " + String(R.s5_name).trim()].filter(Boolean).join("\n");
 
   const ready = goals.filter((g) => String(g.title || "").trim());
   const toAdd = [];
@@ -968,7 +1001,12 @@ function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing 
   const stamp = plan.updatedAt
     ? new Date(plan.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
     : "Not started";
-  const prevBits = [["Theme you chose", prevReview.s7_name], ["Top goals you drafted", prevReview.s8_name], ["Keep", prevReview.s6_q0], ["Stop", prevReview.s6_q1], ["Start", prevReview.s6_q2]].filter((x) => String(x[1] || "").trim());
+  const learnings = [
+    [prevYear + " in a word", R.s1_name], ["Biggest lesson", R.s2_name], ["Overall fulfilment", R.s4_q0],
+    ["Strongest pillar / needs care", R.s3_name], ["Goal-setting lesson", R.s5_name],
+    ["Keep", R.s6_q0], ["Stop", R.s6_q1], ["Start", R.s6_q2], ["The change that matters most", R.s6_name],
+  ].filter((x) => String(x[1] || "").trim());
+  const prevTotal = (prevGoals || []).length, prevDone = (prevGoals || []).filter((x) => x.status === "done").length;
 
   return (
     <React.Fragment>
@@ -982,12 +1020,23 @@ function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing 
           <p className="ww-howto"><strong>How to use:</strong> {content.howto}</p>
         </div>
 
-        {prevBits.length ? (
-          <section className="ww-summary plan-prev">
-            <h3>From your {year - 1} review</h3>
-            <ul className="ww-summary-list">{prevBits.map(([l, t]) => <li key={l}><strong>{l}</strong> — <span className="plan-pre">{t}</span></li>)}</ul>
-          </section>
-        ) : null}
+        <section className="ww-summary plan-prev">
+          <h3>Learnings from {prevYear}</h3>
+          {prevTotal ? <p className="ww-summary-intro">{prevYear} goals: {prevDone} of {prevTotal} done ({Math.round((prevDone / prevTotal) * 100)}%). Each pillar below shows how it went.</p> : null}
+          {hasReview ? (
+            learnings.length ? (
+              <div className="plan-learn">{learnings.map(([l, t]) => (
+                <div className="plan-learn-item" key={l}><div className="ls-label">{l}</div><div className="plan-pre">{t}</div></div>
+              ))}</div>
+            ) : null
+          ) : (
+            <p className="ww-summary-intro">
+              You haven't done the {prevYear} review yet. Doing it first means your lessons, pillar scores and draft goals show up here to build on.
+              {openPrevReview ? <React.Fragment> <button className="btn-import plan-open-review" onClick={openPrevReview}>Open the {prevYear} review</button></React.Fragment> : null}
+            </p>
+          )}
+          {hasReview ? <p className="ww-summary-intro plan-note">Your review answers also appear under the matching questions below. Tap Use this to bring one in.</p> : null}
+        </section>
 
         <section className="ww-summary live-summary plan-summary">
           <h3>Your {year} plan at a glance</h3>
@@ -1016,11 +1065,38 @@ function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing 
       </div>
 
       <div className="whoami whywork ww-questions">
-        <section className="ww-part"><h3 className="ww-part-title">Part 1 — The Big Picture</h3>{section(content.opening, "s1")}</section>
+        <section className="ww-part"><h3 className="ww-part-title">Part 1 — The Big Picture</h3>{section(content.opening, "s1", null, { 0: { text: R.s7_q1 }, 1: { text: R.s7_q0 }, 2: { text: R.s7_q2 || R.s6_q1, label: R.s7_q2 ? undefined : "Your " + prevYear + " Stop list" }, name: { text: R.s7_name } })}</section>
         <section className="ww-part">
           <h3 className="ww-part-title">Part 2 — Your Pillars: yearly goals and milestones</h3>
-          {content.pillars.map((pl) => {
+          {content.pillars.map((pl, pi) => {
             const c = cats.find((x) => x.id === pl.id);
+            const ci = cats.findIndex((x) => x.id === pl.id);
+            const st = prevStats(pl.id);
+            const draft = String(R["s8_q" + ci] || "").trim();
+            const draftLines = draft.split(/\n+/).map((x) => x.replace(/^[-•*\d.)\s]+/, "").trim()).filter(Boolean);
+            const planned = new Set(goals.filter((g) => g.category === pl.id).flatMap((g) => [g.title, g.draft]).map((t) => String(t || "").trim().toLowerCase()));
+            const recap = (st.total || R["s3_q" + ci] || draft) ? (
+              <div className="plan-recap" style={{ borderLeftColor: c.color }}>
+                <div className="ls-label">{pl.title} in {prevYear}</div>
+                {st.total ? (
+                  <div className="plan-recap-goals">
+                    <strong>{st.done.length} of {st.total} goals done</strong>
+                    {st.done.length ? <span className="plan-recap-done">✓ {st.done.map((x) => x.title).join(" · ")}</span> : null}
+                    {st.missed.length ? <span className="plan-recap-missed">✗ {st.missed.map((x) => x.title).join(" · ")}</span> : null}
+                    {st.open.length ? <span className="plan-recap-open">○ {st.open.map((x) => x.title).join(" · ")}</span> : null}
+                  </div>
+                ) : null}
+                {R["s3_q" + ci] ? <div><span className="plan-recap-k">Your score and why:</span> <span className="plan-pre">{R["s3_q" + ci]}</span></div> : null}
+                {draftLines.length ? (
+                  <div className="plan-recap-drafts">
+                    <span className="plan-recap-k">Goals you drafted in your review:</span>
+                    {draftLines.map((d) => planned.has(d.toLowerCase())
+                      ? <span className="plan-draft added" key={d}>✓ {d}</span>
+                      : <button className="plan-draft" key={d} onClick={() => addGoal(pl.id, d)}>+ {d}</button>)}
+                  </div>
+                ) : null}
+              </div>
+            ) : null;
             return section(pl, "p_" + pl.id, (
               <div className="plan-builder">
                 <div className="ls-label">Goals and milestones for {pl.title}</div>
@@ -1029,10 +1105,13 @@ function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing 
                 ))}
                 <button className="btn-import" onClick={() => addGoal(pl.id)}>+ Add a {pl.title} goal</button>
               </div>
-            ));
+            ), {
+              0: { text: R["s3_q" + ci], label: "Your " + prevYear + " score" },
+              2: { text: goalLesson, label: "From your " + prevYear + " goal review" },
+            }, recap);
           })}
         </section>
-        <section className="ww-part"><h3 className="ww-part-title">Part 3 — Staying on Track</h3>{section(content.closing, "s9")}</section>
+        <section className="ww-part"><h3 className="ww-part-title">Part 3 — Staying on Track</h3>{section(content.closing, "s9", null, { 2: { text: R.s6_q0, label: "What you said to keep doing" }, name: { text: R.s6_name, label: "The change you said matters most" } })}</section>
       </div>
     </React.Fragment>
   );

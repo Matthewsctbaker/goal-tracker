@@ -5,8 +5,8 @@
 window.PLAN_CONTENT = function (year, cats) {
   return {
     title: "Plan " + year + ": Set Your Goals",
-    intro: "Start with where you want to be on 31 December " + year + ", then work backwards. For each pillar, set the yearly goal and break it into milestones through the year, so you stay on track month by month instead of scrambling in December.",
-    howto: "Picture the end of the year → set the yearly goal → spread it into milestones → add them to your " + year + " goals.",
+    intro: "Start with what " + (year - 1) + " taught you and where you want to be on 31 December " + year + ", then work backwards. For each pillar, set the yearly goal and break it into milestones through the year, so you stay on track month by month instead of scrambling in December.",
+    howto: "Read your " + (year - 1) + " learnings → picture the end of the year → set the yearly goal → spread it into milestones → add them to your " + year + " goals.",
     opening: {
       n: 1, title: "The Year Ahead",
       primary: "It's 31 December " + year + " and it's been a great year. What's true?",
