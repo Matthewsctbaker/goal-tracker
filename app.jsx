@@ -29,19 +29,19 @@ function loadLocalDoc() {
     if (raw) {
       const s = JSON.parse(raw);
       return { goals: Array.isArray(s.goals) ? s.goals : window.SEED_GOALS.slice(),
-               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {}, retro: s.retro || {}, books: s.books || {} };
+               whoami: s.whoami || {}, whywork: s.whywork || {}, quotes: s.quotes || {}, retro: s.retro || {}, books: s.books || {}, plan: s.plan || {} };
     }
   } catch (e) { /* ignore */ }
-  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {} };
+  return { goals: window.SEED_GOALS.slice(), whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {}, plan: {} };
 }
 function saveLocalDoc(data) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, retro: data.retro, books: data.books, seedVersion: window.SEED_VERSION })); }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes, retro: data.retro, books: data.books, plan: data.plan, seedVersion: window.SEED_VERSION })); }
   catch (e) { /* ignore */ }
 }
 
 // ---------- store: Firestore when signed in, else localStorage ----------
 function useCloudDoc(user) {
-  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {} } : loadLocalDoc()));
+  const [data, setData] = useState(() => (USE_FB ? { goals: [], whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {}, plan: {} } : loadLocalDoc()));
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
   const ready = useRef(false);
@@ -56,11 +56,11 @@ function useCloudDoc(user) {
         if (snap.exists) {
           const d = snap.data();
           skipWrite.current = true;
-          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {}, retro: d.retro || {}, books: d.books || {} });
+          setData({ goals: d.goals || [], whoami: d.whoami || {}, whywork: d.whywork || {}, quotes: d.quotes || {}, retro: d.retro || {}, books: d.books || {}, plan: d.plan || {} });
           ready.current = true;
           setSync("synced");
         } else {
-          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {}, updatedAt: Date.now() });
+          goalsDoc().set({ goals: loadLocalDoc().goals, whoami: {}, whywork: {}, quotes: {}, retro: {}, books: {}, plan: {}, updatedAt: Date.now() });
         }
       },
       () => setSync("offline")
@@ -76,7 +76,7 @@ function useCloudDoc(user) {
     if (!ready.current) return;
     setSync("saving");
     const t = setTimeout(() => {
-      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, retro: data.retro || {}, books: data.books || {}, updatedAt: Date.now() })
+      goalsDoc().set({ goals: data.goals, whoami: data.whoami, whywork: data.whywork, quotes: data.quotes || {}, retro: data.retro || {}, books: data.books || {}, plan: data.plan || {}, updatedAt: Date.now() })
         .then(() => setSync("synced"))
         .catch(() => setSync("offline"));
     }, 400);
@@ -230,6 +230,16 @@ function App({ user, onSignOut }) {
     return { ...d, retro: { ...cur, [person]: { ...mineR, [year]: { ...yr, [key]: value } } } };
   });
 
+  // Goal plan per person per year: plan[person][year] = { answers: {...}, goals: [...], updatedAt }.
+  const myPlan = (data.plan && data.plan[person] && data.plan[person][year]) || {};
+  const setMyPlan = (updater) => setData((d) => {
+    const cur = d.plan || {};
+    const mineP = (cur[person] && typeof cur[person] === "object") ? cur[person] : {};
+    const yr = (mineP[year] && typeof mineP[year] === "object") ? mineP[year] : {};
+    return { ...d, plan: { ...cur, [person]: { ...mineP, [year]: { ...updater(yr), updatedAt: Date.now() } } } };
+  });
+  const prevReview = (data.retro && data.retro[person] && data.retro[person][year - 1]) || {};
+
   const myBooks = (data.books && Array.isArray(data.books[person])) ? data.books[person] : [];
   const setMyBooks = (updater) => setData((d) => {
     const cur = d.books || {};
@@ -299,6 +309,12 @@ function App({ user, onSignOut }) {
         <Quotes quotes={myQuotes} setQuotes={setMyQuotes} />
       ) : section === "books" ? (
         <Books books={myBooks} setBooks={setMyBooks} />
+      ) : section === "12m" && person === "matthew" && view12 === "plan" ? (
+        <React.Fragment>
+          <YearViews year={year} view={view12} setView={setView12} />
+          <PlanView year={year} cats={cats} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
+            onAddGoals={importGoals} existing={mine} />
+        </React.Fragment>
       ) : section === "12m" && person === "matthew" && view12 === "review" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
@@ -691,11 +707,12 @@ function LiveSummary({ cfg, answers, prefix }) {
   );
 }
 
-// Goals | Year-in-review switch under the Twelve Month Goals for the selected year.
+// Goals | Plan | Year-in-review switch under the Twelve Month Goals for the selected year.
 function YearViews({ year, view, setView }) {
   return (
     <div className="year-views">
       <button className={view === "goals" ? "active" : ""} onClick={() => setView("goals")}>{year} Goals</button>
+      <button className={view === "plan" ? "active" : ""} onClick={() => setView("plan")}>Plan {year}</button>
       <button className={view === "review" ? "active" : ""} onClick={() => setView("review")}>{year} in Review</button>
     </div>
   );
@@ -868,6 +885,201 @@ function Quotes({ quotes, setQuotes }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------- Plan {year}: yearly goals broken into milestones ----------
+const QUARTER_ENDS = [3, 6, 9, 12];
+// Milestones for one planned goal: [{ month, cum, final }]. A goal with a number
+// (e.g. beach 5 times) is spread cumulatively; one without becomes quarterly steps.
+function planMilestones(g) {
+  const start = Math.min(12, Math.max(1, Number(g.start) || 1));
+  const end = Math.max(start, Math.min(12, Number(g.end) || 12));
+  const span = end - start + 1;
+  const target = Math.max(0, Math.floor(Number(g.target) || 0));
+  let months;
+  const rhythm = target ? (g.rhythm || "spread") : (g.rhythm === "monthly" ? "monthly" : "quarterly");
+  if (rhythm === "monthly") months = Array.from({ length: span }, (_, i) => start + i);
+  else if (rhythm === "quarterly") {
+    months = QUARTER_ENDS.filter((m) => m >= start && m <= end);
+    if (!months.length || months[months.length - 1] !== end) months.push(end);
+  } else {
+    const k = Math.max(1, Math.min(target, span));
+    months = Array.from({ length: k }, (_, i) => start - 1 + Math.ceil(((i + 1) * span) / k));
+  }
+  months = Array.from(new Set(months)).sort((a, b) => a - b);
+  return months.map((m, i) => ({
+    month: m, final: i === months.length - 1,
+    cum: target ? (rhythm === "spread" && target <= span ? i + 1 : Math.round((target * (m - start + 1)) / span)) : 0,
+  }));
+}
+function milestoneTitle(g, ms, i) {
+  const custom = g.labels && String(g.labels[ms.month] || "").trim();
+  if (custom) return custom;
+  const t = String(g.title || "").trim();
+  const target = Math.floor(Number(g.target) || 0);
+  if (target) return t + ": " + ms.cum.toLocaleString() + " of " + target.toLocaleString() + (g.unit ? " " + g.unit : "");
+  return ms.final ? t : t + ": step " + (i + 1);
+}
+
+function PlanView({ year, cats, plan, setPlan, prevReview, onAddGoals, existing }) {
+  const content = window.PLAN_CONTENT(year, cats);
+  const answers = plan.answers || {};
+  const goals = Array.isArray(plan.goals) ? plan.goals : [];
+  const [result, setResult] = useState(null);
+  const setAnswer = (key, value) => setPlan((p) => ({ ...p, answers: { ...(p.answers || {}), [key]: value } }));
+  const setGoalsP = (fn) => setPlan((p) => ({ ...p, goals: fn(Array.isArray(p.goals) ? p.goals : []) }));
+  const updateGoal = (id, patch) => setGoalsP((gs) => gs.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  const addGoal = (category) => setGoalsP((gs) => [...gs, { id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), category, title: "", target: "", unit: "", rhythm: "spread", start: 1, end: 12, labels: {} }]);
+  const removeGoal = (id) => { if (confirm("Remove this goal from the plan? Goals already added to your " + year + " timeline stay there.")) setGoalsP((gs) => gs.filter((g) => g.id !== id)); };
+
+  const field = (key, placeholder) => (
+    <textarea className="wa-input ww-input" value={answers[key] || ""} placeholder={placeholder || "Your answer…"}
+      onChange={(e) => setAnswer(key, e.target.value)} />
+  );
+  const section = (sec, key, extra) => (
+    <div className="wa-item ww-section" key={key}>
+      <div className="wa-sec"><span className="os-num">{sec.n}</span><span className="wa-title">{sec.title}</span></div>
+      <div className="ww-primary">{sec.primary}</div>
+      {sec.subs.map((sub, i) => (
+        <div className="ww-sub" key={i}><label className="ww-sub-label">{sub}</label>{field(key + "_q" + i)}</div>
+      ))}
+      <div className="ww-sub">
+        <label className="ww-sub-label ww-nameit-label">Name it: {sec.nameit}</label>
+        {field(key + "_name", "Name it…")}
+      </div>
+      {extra}
+    </div>
+  );
+
+  const ready = goals.filter((g) => String(g.title || "").trim());
+  const toAdd = [];
+  ready.forEach((g) => {
+    const target = Math.floor(Number(g.target) || 0);
+    planMilestones(g).forEach((ms, i) => toAdd.push({
+      category: g.category, year, month: ms.month, title: milestoneTitle(g, ms, i),
+      target: ms.final && target ? target : 0,
+      note: ms.final ? "Yearly goal" : "Milestone toward: " + String(g.title).trim() + (target ? " (" + target + (g.unit ? " " + g.unit : "") + " by " + MONTHS[Number(g.end) || 12] + ")" : ""),
+    }));
+  });
+  const have = new Set(existing.map((x) => x.category + "|" + String(x.title).trim().toLowerCase()));
+  const fresh = toAdd.filter((x) => !have.has(x.category + "|" + x.title.trim().toLowerCase())).length;
+  const stamp = plan.updatedAt
+    ? new Date(plan.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+    : "Not started";
+  const prevBits = [["Theme you chose", prevReview.s7_name], ["Top goals you drafted", prevReview.s8_name], ["Keep", prevReview.s6_q0], ["Stop", prevReview.s6_q1], ["Start", prevReview.s6_q2]].filter((x) => String(x[1] || "").trim());
+
+  return (
+    <React.Fragment>
+      <div className="whoami whywork ww-top">
+        <div className="whoami-head">
+          <div className="ww-head-row">
+            <h2>{content.title}</h2>
+            <span className="ww-stamp">Last updated<strong>{stamp}</strong></span>
+          </div>
+          <p>{content.intro}</p>
+          <p className="ww-howto"><strong>How to use:</strong> {content.howto}</p>
+        </div>
+
+        {prevBits.length ? (
+          <section className="ww-summary plan-prev">
+            <h3>From your {year - 1} review</h3>
+            <ul className="ww-summary-list">{prevBits.map(([l, t]) => <li key={l}><strong>{l}</strong> — <span className="plan-pre">{t}</span></li>)}</ul>
+          </section>
+        ) : null}
+
+        <section className="ww-summary live-summary plan-summary">
+          <h3>Your {year} plan at a glance</h3>
+          {answers.s1_name ? <div className="ls-block"><div className="ls-label">Theme</div><div className="ls-quote">“{answers.s1_name}”</div></div> : null}
+          {cats.map((c) => {
+            const gs = ready.filter((g) => g.category === c.id);
+            return (
+              <div className="plan-sum-row" key={c.id}>
+                <span className="yg-name"><span className="dot" style={{ background: c.color }} />{c.name}</span>
+                <span className="plan-sum-goals">
+                  {gs.length ? gs.map((g) => {
+                    const t = Math.floor(Number(g.target) || 0);
+                    return <span className="plan-sum-goal" key={g.id}>{g.title}{t ? " — " + t + (g.unit ? " " + g.unit : "") : ""} <em>· {planMilestones(g).length} milestones</em></span>;
+                  }) : <em className="ls-empty">No goal yet</em>}
+                </span>
+              </div>
+            );
+          })}
+          <div className="plan-add">
+            <button className="btn-add" disabled={!fresh} onClick={() => setResult(onAddGoals(toAdd))}>
+              {fresh ? "Add " + fresh + " milestone" + (fresh === 1 ? "" : "s") + " to " + year + " goals" : toAdd.length ? "All milestones added" : "Add goals below first"}
+            </button>
+            <span className="b-import-note">{result ? "Added " + result.added + (result.skipped ? ", " + result.skipped + " already there" : "") + ". Switch to " + year + " Goals to see them." : "Milestones land in your " + year + " timeline in their months. Already-added ones are skipped."}</span>
+          </div>
+        </section>
+      </div>
+
+      <div className="whoami whywork ww-questions">
+        <section className="ww-part"><h3 className="ww-part-title">Part 1 — The Big Picture</h3>{section(content.opening, "s1")}</section>
+        <section className="ww-part">
+          <h3 className="ww-part-title">Part 2 — Your Pillars: yearly goals and milestones</h3>
+          {content.pillars.map((pl) => {
+            const c = cats.find((x) => x.id === pl.id);
+            return section(pl, "p_" + pl.id, (
+              <div className="plan-builder">
+                <div className="ls-label">Goals and milestones for {pl.title}</div>
+                {goals.filter((g) => g.category === pl.id).map((g) => (
+                  <PlanGoal key={g.id} g={g} color={c.color} onChange={(patch) => updateGoal(g.id, patch)} onRemove={() => removeGoal(g.id)} />
+                ))}
+                <button className="btn-import" onClick={() => addGoal(pl.id)}>+ Add a {pl.title} goal</button>
+              </div>
+            ));
+          })}
+        </section>
+        <section className="ww-part"><h3 className="ww-part-title">Part 3 — Staying on Track</h3>{section(content.closing, "s9")}</section>
+      </div>
+    </React.Fragment>
+  );
+}
+
+function PlanGoal({ g, color, onChange, onRemove }) {
+  const target = Math.floor(Number(g.target) || 0);
+  const ms = planMilestones(g);
+  const monthSel = (val, key) => (
+    <select className="wa-input plan-sel" value={val} onChange={(e) => onChange({ [key]: Number(e.target.value) })}>
+      {MONTHS.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+    </select>
+  );
+  return (
+    <div className="plan-goal" style={{ borderLeftColor: color }}>
+      <div className="plan-row">
+        <input className="wa-input plan-title" value={g.title} placeholder="Yearly goal, e.g. Go to the beach"
+          onChange={(e) => onChange({ title: e.target.value })} />
+        <input className="wa-input plan-num" value={g.target} inputMode="numeric" placeholder="How many?"
+          onChange={(e) => onChange({ target: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) })} />
+        <input className="wa-input plan-unit" value={g.unit} placeholder="Unit (optional)"
+          onChange={(e) => onChange({ unit: e.target.value })} />
+        <button className="q-del plan-x" title="Remove goal" onClick={onRemove}>✕</button>
+      </div>
+      <div className="plan-row plan-opts">
+        <label>Rhythm
+          <select className="wa-input plan-sel" value={target ? (g.rhythm || "spread") : (g.rhythm === "monthly" ? "monthly" : "quarterly")}
+            onChange={(e) => onChange({ rhythm: e.target.value, labels: {} })}>
+            {target ? <option value="spread">Spread {Math.min(target, 12)} through the year</option> : null}
+            <option value="monthly">Monthly {target ? "check-ins" : "steps"}</option>
+            <option value="quarterly">Quarterly {target ? "check-ins" : "steps"}</option>
+          </select>
+        </label>
+        <label>From {monthSel(g.start || 1, "start")}</label>
+        <label>to {monthSel(g.end || 12, "end")}</label>
+      </div>
+      {String(g.title || "").trim() ? (
+        <div className="plan-ms">
+          {ms.map((m, i) => (
+            <div className={"plan-m" + (m.final ? " final" : "")} key={m.month}>
+              <span className="plan-m-month">{MONTHS[m.month]}{m.final ? " · goal" : ""}</span>
+              <input className="plan-m-label" value={(g.labels && g.labels[m.month]) || ""} placeholder={milestoneTitle({ ...g, labels: {} }, m, i)}
+                onChange={(e) => onChange({ labels: { ...(g.labels || {}), [m.month]: e.target.value } })} />
+            </div>
+          ))}
+        </div>
+      ) : <p className="ls-empty">Name the goal to see its milestones.</p>}
     </div>
   );
 }

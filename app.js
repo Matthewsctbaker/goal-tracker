@@ -49,7 +49,8 @@ function loadLocalDoc() {
         whywork: s.whywork || {},
         quotes: s.quotes || {},
         retro: s.retro || {},
-        books: s.books || {}
+        books: s.books || {},
+        plan: s.plan || {}
       };
     }
   } catch (e) {/* ignore */}
@@ -59,7 +60,8 @@ function loadLocalDoc() {
     whywork: {},
     quotes: {},
     retro: {},
-    books: {}
+    books: {},
+    plan: {}
   };
 }
 function saveLocalDoc(data) {
@@ -71,6 +73,7 @@ function saveLocalDoc(data) {
       quotes: data.quotes,
       retro: data.retro,
       books: data.books,
+      plan: data.plan,
       seedVersion: window.SEED_VERSION
     }));
   } catch (e) {/* ignore */}
@@ -84,7 +87,8 @@ function useCloudDoc(user) {
     whywork: {},
     quotes: {},
     retro: {},
-    books: {}
+    books: {},
+    plan: {}
   } : loadLocalDoc());
   const [sync, setSync] = useState(USE_FB ? "loading" : "local"); // loading|synced|saving|offline|local
   const skipWrite = useRef(false);
@@ -105,7 +109,8 @@ function useCloudDoc(user) {
           whywork: d.whywork || {},
           quotes: d.quotes || {},
           retro: d.retro || {},
-          books: d.books || {}
+          books: d.books || {},
+          plan: d.plan || {}
         });
         ready.current = true;
         setSync("synced");
@@ -117,6 +122,7 @@ function useCloudDoc(user) {
           quotes: {},
           retro: {},
           books: {},
+          plan: {},
           updatedAt: Date.now()
         });
       }
@@ -142,6 +148,7 @@ function useCloudDoc(user) {
         quotes: data.quotes || {},
         retro: data.retro || {},
         books: data.books || {},
+        plan: data.plan || {},
         updatedAt: Date.now()
       }).then(() => setSync("synced")).catch(() => setSync("offline"));
     }, 400);
@@ -355,6 +362,28 @@ function App({
       }
     };
   });
+
+  // Goal plan per person per year: plan[person][year] = { answers: {...}, goals: [...], updatedAt }.
+  const myPlan = data.plan && data.plan[person] && data.plan[person][year] || {};
+  const setMyPlan = updater => setData(d => {
+    const cur = d.plan || {};
+    const mineP = cur[person] && typeof cur[person] === "object" ? cur[person] : {};
+    const yr = mineP[year] && typeof mineP[year] === "object" ? mineP[year] : {};
+    return {
+      ...d,
+      plan: {
+        ...cur,
+        [person]: {
+          ...mineP,
+          [year]: {
+            ...updater(yr),
+            updatedAt: Date.now()
+          }
+        }
+      }
+    };
+  });
+  const prevReview = data.retro && data.retro[person] && data.retro[person][year - 1] || {};
   const myBooks = data.books && Array.isArray(data.books[person]) ? data.books[person] : [];
   const setMyBooks = updater => setData(d => {
     const cur = d.books || {};
@@ -455,7 +484,19 @@ function App({
   }) : section === "books" ? /*#__PURE__*/React.createElement(Books, {
     books: myBooks,
     setBooks: setMyBooks
-  }) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
+  }) : section === "12m" && person === "matthew" && view12 === "plan" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
+    year: year,
+    view: view12,
+    setView: setView12
+  }), /*#__PURE__*/React.createElement(PlanView, {
+    year: year,
+    cats: cats,
+    plan: myPlan,
+    setPlan: setMyPlan,
+    prevReview: prevReview,
+    onAddGoals: importGoals,
+    existing: mine
+  })) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
     year: year,
     view: view12,
     setView: setView12
@@ -1103,7 +1144,7 @@ function LiveSummary({
   }, /*#__PURE__*/React.createElement("strong", null, x.label), " \u2014 ", x.text))) : null);
 }
 
-// Goals | Year-in-review switch under the Twelve Month Goals for the selected year.
+// Goals | Plan | Year-in-review switch under the Twelve Month Goals for the selected year.
 function YearViews({
   year,
   view,
@@ -1115,6 +1156,9 @@ function YearViews({
     className: view === "goals" ? "active" : "",
     onClick: () => setView("goals")
   }, year, " Goals"), /*#__PURE__*/React.createElement("button", {
+    className: view === "plan" ? "active" : "",
+    onClick: () => setView("plan")
+  }, "Plan ", year), /*#__PURE__*/React.createElement("button", {
     className: view === "review" ? "active" : "",
     onClick: () => setView("review")
   }, year, " in Review"));
@@ -1363,6 +1407,315 @@ function Quotes({
     className: "q-del",
     onClick: () => remove(q.id)
   }, "Delete"))))));
+}
+
+// ---------- Plan {year}: yearly goals broken into milestones ----------
+const QUARTER_ENDS = [3, 6, 9, 12];
+// Milestones for one planned goal: [{ month, cum, final }]. A goal with a number
+// (e.g. beach 5 times) is spread cumulatively; one without becomes quarterly steps.
+function planMilestones(g) {
+  const start = Math.min(12, Math.max(1, Number(g.start) || 1));
+  const end = Math.max(start, Math.min(12, Number(g.end) || 12));
+  const span = end - start + 1;
+  const target = Math.max(0, Math.floor(Number(g.target) || 0));
+  let months;
+  const rhythm = target ? g.rhythm || "spread" : g.rhythm === "monthly" ? "monthly" : "quarterly";
+  if (rhythm === "monthly") months = Array.from({
+    length: span
+  }, (_, i) => start + i);else if (rhythm === "quarterly") {
+    months = QUARTER_ENDS.filter(m => m >= start && m <= end);
+    if (!months.length || months[months.length - 1] !== end) months.push(end);
+  } else {
+    const k = Math.max(1, Math.min(target, span));
+    months = Array.from({
+      length: k
+    }, (_, i) => start - 1 + Math.ceil((i + 1) * span / k));
+  }
+  months = Array.from(new Set(months)).sort((a, b) => a - b);
+  return months.map((m, i) => ({
+    month: m,
+    final: i === months.length - 1,
+    cum: target ? rhythm === "spread" && target <= span ? i + 1 : Math.round(target * (m - start + 1) / span) : 0
+  }));
+}
+function milestoneTitle(g, ms, i) {
+  const custom = g.labels && String(g.labels[ms.month] || "").trim();
+  if (custom) return custom;
+  const t = String(g.title || "").trim();
+  const target = Math.floor(Number(g.target) || 0);
+  if (target) return t + ": " + ms.cum.toLocaleString() + " of " + target.toLocaleString() + (g.unit ? " " + g.unit : "");
+  return ms.final ? t : t + ": step " + (i + 1);
+}
+function PlanView({
+  year,
+  cats,
+  plan,
+  setPlan,
+  prevReview,
+  onAddGoals,
+  existing
+}) {
+  const content = window.PLAN_CONTENT(year, cats);
+  const answers = plan.answers || {};
+  const goals = Array.isArray(plan.goals) ? plan.goals : [];
+  const [result, setResult] = useState(null);
+  const setAnswer = (key, value) => setPlan(p => ({
+    ...p,
+    answers: {
+      ...(p.answers || {}),
+      [key]: value
+    }
+  }));
+  const setGoalsP = fn => setPlan(p => ({
+    ...p,
+    goals: fn(Array.isArray(p.goals) ? p.goals : [])
+  }));
+  const updateGoal = (id, patch) => setGoalsP(gs => gs.map(g => g.id === id ? {
+    ...g,
+    ...patch
+  } : g));
+  const addGoal = category => setGoalsP(gs => [...gs, {
+    id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4),
+    category,
+    title: "",
+    target: "",
+    unit: "",
+    rhythm: "spread",
+    start: 1,
+    end: 12,
+    labels: {}
+  }]);
+  const removeGoal = id => {
+    if (confirm("Remove this goal from the plan? Goals already added to your " + year + " timeline stay there.")) setGoalsP(gs => gs.filter(g => g.id !== id));
+  };
+  const field = (key, placeholder) => /*#__PURE__*/React.createElement("textarea", {
+    className: "wa-input ww-input",
+    value: answers[key] || "",
+    placeholder: placeholder || "Your answer…",
+    onChange: e => setAnswer(key, e.target.value)
+  });
+  const section = (sec, key, extra) => /*#__PURE__*/React.createElement("div", {
+    className: "wa-item ww-section",
+    key: key
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "wa-sec"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "os-num"
+  }, sec.n), /*#__PURE__*/React.createElement("span", {
+    className: "wa-title"
+  }, sec.title)), /*#__PURE__*/React.createElement("div", {
+    className: "ww-primary"
+  }, sec.primary), sec.subs.map((sub, i) => /*#__PURE__*/React.createElement("div", {
+    className: "ww-sub",
+    key: i
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "ww-sub-label"
+  }, sub), field(key + "_q" + i))), /*#__PURE__*/React.createElement("div", {
+    className: "ww-sub"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "ww-sub-label ww-nameit-label"
+  }, "Name it: ", sec.nameit), field(key + "_name", "Name it…")), extra);
+  const ready = goals.filter(g => String(g.title || "").trim());
+  const toAdd = [];
+  ready.forEach(g => {
+    const target = Math.floor(Number(g.target) || 0);
+    planMilestones(g).forEach((ms, i) => toAdd.push({
+      category: g.category,
+      year,
+      month: ms.month,
+      title: milestoneTitle(g, ms, i),
+      target: ms.final && target ? target : 0,
+      note: ms.final ? "Yearly goal" : "Milestone toward: " + String(g.title).trim() + (target ? " (" + target + (g.unit ? " " + g.unit : "") + " by " + MONTHS[Number(g.end) || 12] + ")" : "")
+    }));
+  });
+  const have = new Set(existing.map(x => x.category + "|" + String(x.title).trim().toLowerCase()));
+  const fresh = toAdd.filter(x => !have.has(x.category + "|" + x.title.trim().toLowerCase())).length;
+  const stamp = plan.updatedAt ? new Date(plan.updatedAt).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }) : "Not started";
+  const prevBits = [["Theme you chose", prevReview.s7_name], ["Top goals you drafted", prevReview.s8_name], ["Keep", prevReview.s6_q0], ["Stop", prevReview.s6_q1], ["Start", prevReview.s6_q2]].filter(x => String(x[1] || "").trim());
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "whoami whywork ww-top"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "whoami-head"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ww-head-row"
+  }, /*#__PURE__*/React.createElement("h2", null, content.title), /*#__PURE__*/React.createElement("span", {
+    className: "ww-stamp"
+  }, "Last updated", /*#__PURE__*/React.createElement("strong", null, stamp))), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
+    className: "ww-howto"
+  }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto)), prevBits.length ? /*#__PURE__*/React.createElement("section", {
+    className: "ww-summary plan-prev"
+  }, /*#__PURE__*/React.createElement("h3", null, "From your ", year - 1, " review"), /*#__PURE__*/React.createElement("ul", {
+    className: "ww-summary-list"
+  }, prevBits.map(([l, t]) => /*#__PURE__*/React.createElement("li", {
+    key: l
+  }, /*#__PURE__*/React.createElement("strong", null, l), " \u2014 ", /*#__PURE__*/React.createElement("span", {
+    className: "plan-pre"
+  }, t))))) : null, /*#__PURE__*/React.createElement("section", {
+    className: "ww-summary live-summary plan-summary"
+  }, /*#__PURE__*/React.createElement("h3", null, "Your ", year, " plan at a glance"), answers.s1_name ? /*#__PURE__*/React.createElement("div", {
+    className: "ls-block"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ls-label"
+  }, "Theme"), /*#__PURE__*/React.createElement("div", {
+    className: "ls-quote"
+  }, "\u201C", answers.s1_name, "\u201D")) : null, cats.map(c => {
+    const gs = ready.filter(g => g.category === c.id);
+    return /*#__PURE__*/React.createElement("div", {
+      className: "plan-sum-row",
+      key: c.id
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "yg-name"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "dot",
+      style: {
+        background: c.color
+      }
+    }), c.name), /*#__PURE__*/React.createElement("span", {
+      className: "plan-sum-goals"
+    }, gs.length ? gs.map(g => {
+      const t = Math.floor(Number(g.target) || 0);
+      return /*#__PURE__*/React.createElement("span", {
+        className: "plan-sum-goal",
+        key: g.id
+      }, g.title, t ? " — " + t + (g.unit ? " " + g.unit : "") : "", " ", /*#__PURE__*/React.createElement("em", null, "\xB7 ", planMilestones(g).length, " milestones"));
+    }) : /*#__PURE__*/React.createElement("em", {
+      className: "ls-empty"
+    }, "No goal yet")));
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "plan-add"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn-add",
+    disabled: !fresh,
+    onClick: () => setResult(onAddGoals(toAdd))
+  }, fresh ? "Add " + fresh + " milestone" + (fresh === 1 ? "" : "s") + " to " + year + " goals" : toAdd.length ? "All milestones added" : "Add goals below first"), /*#__PURE__*/React.createElement("span", {
+    className: "b-import-note"
+  }, result ? "Added " + result.added + (result.skipped ? ", " + result.skipped + " already there" : "") + ". Switch to " + year + " Goals to see them." : "Milestones land in your " + year + " timeline in their months. Already-added ones are skipped.")))), /*#__PURE__*/React.createElement("div", {
+    className: "whoami whywork ww-questions"
+  }, /*#__PURE__*/React.createElement("section", {
+    className: "ww-part"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "ww-part-title"
+  }, "Part 1 \u2014 The Big Picture"), section(content.opening, "s1")), /*#__PURE__*/React.createElement("section", {
+    className: "ww-part"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "ww-part-title"
+  }, "Part 2 \u2014 Your Pillars: yearly goals and milestones"), content.pillars.map(pl => {
+    const c = cats.find(x => x.id === pl.id);
+    return section(pl, "p_" + pl.id, /*#__PURE__*/React.createElement("div", {
+      className: "plan-builder"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "ls-label"
+    }, "Goals and milestones for ", pl.title), goals.filter(g => g.category === pl.id).map(g => /*#__PURE__*/React.createElement(PlanGoal, {
+      key: g.id,
+      g: g,
+      color: c.color,
+      onChange: patch => updateGoal(g.id, patch),
+      onRemove: () => removeGoal(g.id)
+    })), /*#__PURE__*/React.createElement("button", {
+      className: "btn-import",
+      onClick: () => addGoal(pl.id)
+    }, "+ Add a ", pl.title, " goal")));
+  })), /*#__PURE__*/React.createElement("section", {
+    className: "ww-part"
+  }, /*#__PURE__*/React.createElement("h3", {
+    className: "ww-part-title"
+  }, "Part 3 \u2014 Staying on Track"), section(content.closing, "s9"))));
+}
+function PlanGoal({
+  g,
+  color,
+  onChange,
+  onRemove
+}) {
+  const target = Math.floor(Number(g.target) || 0);
+  const ms = planMilestones(g);
+  const monthSel = (val, key) => /*#__PURE__*/React.createElement("select", {
+    className: "wa-input plan-sel",
+    value: val,
+    onChange: e => onChange({
+      [key]: Number(e.target.value)
+    })
+  }, MONTHS.slice(1).map((m, i) => /*#__PURE__*/React.createElement("option", {
+    key: m,
+    value: i + 1
+  }, m)));
+  return /*#__PURE__*/React.createElement("div", {
+    className: "plan-goal",
+    style: {
+      borderLeftColor: color
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "plan-row"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "wa-input plan-title",
+    value: g.title,
+    placeholder: "Yearly goal, e.g. Go to the beach",
+    onChange: e => onChange({
+      title: e.target.value
+    })
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "wa-input plan-num",
+    value: g.target,
+    inputMode: "numeric",
+    placeholder: "How many?",
+    onChange: e => onChange({
+      target: e.target.value.replace(/[^0-9]/g, "").slice(0, 7)
+    })
+  }), /*#__PURE__*/React.createElement("input", {
+    className: "wa-input plan-unit",
+    value: g.unit,
+    placeholder: "Unit (optional)",
+    onChange: e => onChange({
+      unit: e.target.value
+    })
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "q-del plan-x",
+    title: "Remove goal",
+    onClick: onRemove
+  }, "\u2715")), /*#__PURE__*/React.createElement("div", {
+    className: "plan-row plan-opts"
+  }, /*#__PURE__*/React.createElement("label", null, "Rhythm", /*#__PURE__*/React.createElement("select", {
+    className: "wa-input plan-sel",
+    value: target ? g.rhythm || "spread" : g.rhythm === "monthly" ? "monthly" : "quarterly",
+    onChange: e => onChange({
+      rhythm: e.target.value,
+      labels: {}
+    })
+  }, target ? /*#__PURE__*/React.createElement("option", {
+    value: "spread"
+  }, "Spread ", Math.min(target, 12), " through the year") : null, /*#__PURE__*/React.createElement("option", {
+    value: "monthly"
+  }, "Monthly ", target ? "check-ins" : "steps"), /*#__PURE__*/React.createElement("option", {
+    value: "quarterly"
+  }, "Quarterly ", target ? "check-ins" : "steps"))), /*#__PURE__*/React.createElement("label", null, "From ", monthSel(g.start || 1, "start")), /*#__PURE__*/React.createElement("label", null, "to ", monthSel(g.end || 12, "end"))), String(g.title || "").trim() ? /*#__PURE__*/React.createElement("div", {
+    className: "plan-ms"
+  }, ms.map((m, i) => /*#__PURE__*/React.createElement("div", {
+    className: "plan-m" + (m.final ? " final" : ""),
+    key: m.month
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "plan-m-month"
+  }, MONTHS[m.month], m.final ? " · goal" : ""), /*#__PURE__*/React.createElement("input", {
+    className: "plan-m-label",
+    value: g.labels && g.labels[m.month] || "",
+    placeholder: milestoneTitle({
+      ...g,
+      labels: {}
+    }, m, i),
+    onChange: e => onChange({
+      labels: {
+        ...(g.labels || {}),
+        [m.month]: e.target.value
+      }
+    })
+  })))) : /*#__PURE__*/React.createElement("p", {
+    className: "ls-empty"
+  }, "Name the goal to see its milestones."));
 }
 
 // Books read, grouped by year (newest first). books[person] = [{ id, title, author, year, added }].
