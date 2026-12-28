@@ -101,13 +101,15 @@ function App({ user, onSignOut }) {
   const [person, setPerson] = useState("matthew");
   // People who get every tab (goals, plan, review, My Why, My Passion, Quotes, Books).
   const fullTabs = !!(people.find((p) => p.id === person) || {}).fullTabs;
+  // Kids get age-appropriate questionnaires and no My Passion tab.
+  const kid = !!(people.find((p) => p.id === person) || {}).kid;
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
   const [importing, setImporting] = useState(false);
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
-  useEffect(() => { if (!fullTabs && section !== "12m") setSection("12m"); }, [person]);
+  useEffect(() => { if ((!fullTabs && section !== "12m") || (kid && section === "work")) setSection("12m"); }, [person]);
   const goalSection = section === "5y" ? "5y" : "12m";
   // 5-year goals are yearly → timeline is category × year (all years at once);
   // twelve-month goals are monthly → timeline is category × month (per year).
@@ -265,7 +267,7 @@ function App({ user, onSignOut }) {
     { id: "work", label: "My Passion" },
     { id: "quotes", label: "Quotes" },
     { id: "books", label: "Books" },
-  ];
+  ].filter((t) => !(kid && t.id === "work"));
 
   return (
     <div>
@@ -291,7 +293,7 @@ function App({ user, onSignOut }) {
           )}
         </div>
         <div className="sub-row">
-          <p className="app-sub">Track your goals, Violette's and Della's — from your Year Plans.</p>
+          <p className="app-sub">Goals, plans and reflections for Matthew, Violette and Della.</p>
           <SyncBadge sync={sync} user={user} onSignOut={onSignOut} />
         </div>
       </header>
@@ -306,7 +308,7 @@ function App({ user, onSignOut }) {
       )}
 
       {section === "whoami" ? (
-        <WhoAmI content={window.LIFE_CONTENT} legacy={window.OS_CONTENT} answers={answers} onChange={setWhoamiField}
+        <WhoAmI content={kid ? window.KIDS_LIFE_CONTENT : window.LIFE_CONTENT} legacy={kid ? null : window.OS_CONTENT} answers={answers} onChange={setWhoamiField}
           name={people.find((p) => p.id === person).name} />
       ) : section === "work" ? (
         <WhyIWork content={person === "matthew" ? window.WORK_CONTENT : genericWork()}
@@ -318,14 +320,14 @@ function App({ user, onSignOut }) {
       ) : section === "12m" && fullTabs && view12 === "plan" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
-          <PlanView year={year} cats={cats} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
+          <PlanView year={year} cats={cats} kid={kid} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
             prevGoals={prevGoals} openPrevReview={openPrevReview} onAddGoals={importGoals} existing={mine}
             rewardsCard={<Rewards year={year} cats={cats} goals={mine} rewards={myPlan.rewards || {}} setRewards={setMyRewards} editable />} />
         </React.Fragment>
       ) : section === "12m" && fullTabs && view12 === "review" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
-          <WhyIWork content={window.RETRO_CONTENT(year, cats)} answers={retroAnswers} onChange={setRetroField}
+          <WhyIWork content={(kid ? window.KIDS_RETRO_CONTENT : window.RETRO_CONTENT)(year, cats)} answers={retroAnswers} onChange={setRetroField}
             top={<YearGlance year={year} goals={mine} cats={cats} />} />
         </React.Fragment>
       ) : (
@@ -1024,8 +1026,8 @@ function milestoneTitle(g, ms, i) {
   return ms.final ? t : t + ": step " + (i + 1);
 }
 
-function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevReview, onAddGoals, existing, rewardsCard }) {
-  const content = window.PLAN_CONTENT(year, cats);
+function PlanView({ year, cats, kid, plan, setPlan, prevReview, prevGoals, openPrevReview, onAddGoals, existing, rewardsCard }) {
+  const content = (kid ? window.KIDS_PLAN_CONTENT : window.PLAN_CONTENT)(year, cats);
   const answers = plan.answers || {};
   const goals = Array.isArray(plan.goals) ? plan.goals : [];
   const [result, setResult] = useState(null);
@@ -1101,8 +1103,8 @@ function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevRe
     ? new Date(plan.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
     : "Not started";
   const learnings = [
-    [prevYear + " in a word", R.s1_name], ["Biggest lesson", R.s2_name], ["Overall fulfilment", R.s4_q0],
-    ["Strongest pillar / needs care", R.s3_name], ["Goal-setting lesson", R.s5_name],
+    [prevYear + " in a word", R.s1_name], [kid ? "Biggest thing I learned" : "Biggest lesson", R.s2_name], [kid ? "How happy I was with the year" : "Overall fulfilment", R.s4_q0],
+    [kid ? "Went best / needs more love" : "Strongest pillar / needs care", R.s3_name], [kid ? "What I learned about goals" : "Goal-setting lesson", R.s5_name],
     ["Keep", R.s6_q0], ["Stop", R.s6_q1], ["Start", R.s6_q2], ["The change that matters most", R.s6_name],
   ].filter((x) => String(x[1] || "").trim());
   const prevTotal = (prevGoals || []).length, prevDone = (prevGoals || []).filter((x) => x.status === "done").length;

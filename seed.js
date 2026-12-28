@@ -7,7 +7,7 @@ window.SEED_VERSION = 3;
 
 window.SEED_PEOPLE = [
   { id: "matthew", name: "Matthew", emoji: "🧔‍♂️", fullTabs: true },
-  { id: "violette", name: "Violette", emoji: "🌻" },
+  { id: "violette", name: "Violette", emoji: "🌻", fullTabs: true, kid: true },
   { id: "della", name: "Della", emoji: "🌷", fullTabs: true },
 ];
 

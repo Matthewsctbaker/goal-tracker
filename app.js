@@ -174,6 +174,8 @@ function App({
   const [person, setPerson] = useState("matthew");
   // People who get every tab (goals, plan, review, My Why, My Passion, Quotes, Books).
   const fullTabs = !!(people.find(p => p.id === person) || {}).fullTabs;
+  // Kids get age-appropriate questionnaires and no My Passion tab.
+  const kid = !!(people.find(p => p.id === person) || {}).kid;
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
@@ -181,7 +183,7 @@ function App({
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
   useEffect(() => {
-    if (!fullTabs && section !== "12m") setSection("12m");
+    if (!fullTabs && section !== "12m" || kid && section === "work") setSection("12m");
   }, [person]);
   const goalSection = section === "5y" ? "5y" : "12m";
   // 5-year goals are yearly → timeline is category × year (all years at once);
@@ -441,7 +443,7 @@ function App({
   }, {
     id: "books",
     label: "Books"
-  }];
+  }].filter(t => !(kid && t.id === "work"));
   return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("header", {
     className: "app-head"
   }, /*#__PURE__*/React.createElement("div", {
@@ -473,7 +475,7 @@ function App({
     className: "sub-row"
   }, /*#__PURE__*/React.createElement("p", {
     className: "app-sub"
-  }, "Track your goals, Violette's and Della's \u2014 from your Year Plans."), /*#__PURE__*/React.createElement(SyncBadge, {
+  }, "Goals, plans and reflections for Matthew, Violette and Della."), /*#__PURE__*/React.createElement(SyncBadge, {
     sync: sync,
     user: user,
     onSignOut: onSignOut
@@ -484,8 +486,8 @@ function App({
     className: "subtab" + (section === t.id ? " active" : ""),
     onClick: () => setSection(t.id)
   }, t.label))), section === "whoami" ? /*#__PURE__*/React.createElement(WhoAmI, {
-    content: window.LIFE_CONTENT,
-    legacy: window.OS_CONTENT,
+    content: kid ? window.KIDS_LIFE_CONTENT : window.LIFE_CONTENT,
+    legacy: kid ? null : window.OS_CONTENT,
     answers: answers,
     onChange: setWhoamiField,
     name: people.find(p => p.id === person).name
@@ -506,6 +508,7 @@ function App({
   }), /*#__PURE__*/React.createElement(PlanView, {
     year: year,
     cats: cats,
+    kid: kid,
     plan: myPlan,
     setPlan: setMyPlan,
     prevReview: prevReview,
@@ -526,7 +529,7 @@ function App({
     view: view12,
     setView: setView12
   }), /*#__PURE__*/React.createElement(WhyIWork, {
-    content: window.RETRO_CONTENT(year, cats),
+    content: (kid ? window.KIDS_RETRO_CONTENT : window.RETRO_CONTENT)(year, cats),
     answers: retroAnswers,
     onChange: setRetroField,
     top: /*#__PURE__*/React.createElement(YearGlance, {
@@ -1629,6 +1632,7 @@ function milestoneTitle(g, ms, i) {
 function PlanView({
   year,
   cats,
+  kid,
   plan,
   setPlan,
   prevReview,
@@ -1638,7 +1642,7 @@ function PlanView({
   existing,
   rewardsCard
 }) {
-  const content = window.PLAN_CONTENT(year, cats);
+  const content = (kid ? window.KIDS_PLAN_CONTENT : window.PLAN_CONTENT)(year, cats);
   const answers = plan.answers || {};
   const goals = Array.isArray(plan.goals) ? plan.goals : [];
   const [result, setResult] = useState(null);
@@ -1766,7 +1770,7 @@ function PlanView({
     hour: "numeric",
     minute: "2-digit"
   }) : "Not started";
-  const learnings = [[prevYear + " in a word", R.s1_name], ["Biggest lesson", R.s2_name], ["Overall fulfilment", R.s4_q0], ["Strongest pillar / needs care", R.s3_name], ["Goal-setting lesson", R.s5_name], ["Keep", R.s6_q0], ["Stop", R.s6_q1], ["Start", R.s6_q2], ["The change that matters most", R.s6_name]].filter(x => String(x[1] || "").trim());
+  const learnings = [[prevYear + " in a word", R.s1_name], [kid ? "Biggest thing I learned" : "Biggest lesson", R.s2_name], [kid ? "How happy I was with the year" : "Overall fulfilment", R.s4_q0], [kid ? "Went best / needs more love" : "Strongest pillar / needs care", R.s3_name], [kid ? "What I learned about goals" : "Goal-setting lesson", R.s5_name], ["Keep", R.s6_q0], ["Stop", R.s6_q1], ["Start", R.s6_q2], ["The change that matters most", R.s6_name]].filter(x => String(x[1] || "").trim());
   const prevTotal = (prevGoals || []).length,
     prevDone = (prevGoals || []).filter(x => x.status === "done").length;
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
