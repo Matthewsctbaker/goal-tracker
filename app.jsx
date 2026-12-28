@@ -240,6 +240,7 @@ function App({ user, onSignOut }) {
     const yr = (mineP[year] && typeof mineP[year] === "object") ? mineP[year] : {};
     return { ...d, plan: { ...cur, [person]: { ...mineP, [year]: { ...updater(yr), updatedAt: Date.now() } } } };
   });
+  const setMyRewards = (fn) => setMyPlan((p) => ({ ...p, rewards: fn(p.rewards || {}) }));
   const prevReview = (data.retro && data.retro[person] && data.retro[person][year - 1]) || {};
   const prevGoals = goals.filter((x) => x.person === person && horizonOf(x) === "12m" && (x.year || window.SEED_YEAR) === year - 1);
   const openPrevReview = years.includes(year - 1) ? () => { setYear(year - 1); setView12("review"); window.scrollTo({ top: 0, behavior: "smooth" }); } : null;
@@ -318,7 +319,8 @@ function App({ user, onSignOut }) {
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
           <PlanView year={year} cats={cats} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
-            prevGoals={prevGoals} openPrevReview={openPrevReview} onAddGoals={importGoals} existing={mine} />
+            prevGoals={prevGoals} openPrevReview={openPrevReview} onAddGoals={importGoals} existing={mine}
+            rewardsCard={<Rewards year={year} cats={cats} goals={mine} rewards={myPlan.rewards || {}} setRewards={setMyRewards} editable />} />
         </React.Fragment>
       ) : section === "12m" && fullTabs && view12 === "review" ? (
         <React.Fragment>
@@ -329,6 +331,10 @@ function App({ user, onSignOut }) {
       ) : (
       <React.Fragment>
       {section === "12m" && fullTabs ? <YearViews year={year} view={view12} setView={setView12} /> : null}
+      {section === "12m" && fullTabs ? (
+        <Rewards year={year} cats={cats} goals={mine} rewards={myPlan.rewards || {}} setRewards={setMyRewards}
+          onSetUp={() => { setView12("plan"); setTimeout(() => { const el = document.getElementById("plan-rewards"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 50); }} />
+      ) : null}
       <div className="summary">
         <div className="stat">
           <div className="k">Completion</div>
@@ -912,6 +918,78 @@ function genericWork() {
   return _genericWork;
 }
 
+// ---------- Quarterly rewards ----------
+// One small reward per pillar per quarter, earned only when every goal in that pillar
+// due that quarter is done. Stored in plan[person][year].rewards["Q1|fitness"] = { text, claimed }.
+const QUARTERS = [{ q: 1, label: "Q1", months: "Jan–Mar" }, { q: 2, label: "Q2", months: "Apr–Jun" }, { q: 3, label: "Q3", months: "Jul–Sep" }, { q: 4, label: "Q4", months: "Oct–Dec" }];
+const quarterOf = (m) => Math.min(4, Math.max(1, Math.ceil((Number(m) || 1) / 3)));
+function rewardState(goals, catId, q) {
+  const g = goals.filter((x) => x.category === catId && quarterOf(x.month) === q);
+  const done = g.filter((x) => x.status === "done").length;
+  return { total: g.length, done, earned: g.length > 0 && done === g.length };
+}
+function Rewards({ year, cats, goals, rewards, setRewards, editable, onSetUp }) {
+  const rows = editable ? cats : cats.filter((c) => goals.some((x) => x.category === c.id) || QUARTERS.some((Q) => (rewards[Q.label + "|" + c.id] || {}).text));
+  const setCell = (key, patch) => setRewards((r) => ({ ...r, [key]: { ...(r[key] || {}), ...patch } }));
+  let set = 0, earned = 0, claimed = 0;
+  rows.forEach((c) => QUARTERS.forEach((Q) => {
+    const r = rewards[Q.label + "|" + c.id] || {}; const st = rewardState(goals, c.id, Q.q);
+    if (String(r.text || "").trim()) set++;
+    if (st.earned) earned++;
+    if (r.claimed) claimed++;
+  }));
+  if (!editable && !set) {
+    return (
+      <div className="rw-card rw-empty">
+        <span>🎁 <strong>Rewards for {year}:</strong> earn a small treat each quarter for every pillar you complete.</span>
+        {onSetUp ? <button className="btn-import" onClick={onSetUp}>Set up rewards</button> : null}
+      </div>
+    );
+  }
+  return (
+    <section className={"rw-card" + (editable ? " rw-edit" : "")}>
+      <div className="rw-head">
+        <h3>🎁 {year} rewards</h3>
+        <span className="rw-tally">{claimed} claimed · {earned} earned · {set} set</span>
+      </div>
+      <p className="rw-intro">
+        {editable
+          ? "Pick a small treat for each pillar, each quarter. You only get it when every goal in that pillar due that quarter is ticked done, so the reward is earned, not just bought."
+          : "Tick every goal in a pillar for the quarter to unlock its reward."}
+      </p>
+      <div className="rw-grid" style={{ gridTemplateColumns: "minmax(120px, 180px) repeat(4, minmax(120px, 1fr))" }}>
+        <div />
+        {QUARTERS.map((Q) => <div className="rw-qhead" key={Q.q}>{Q.label}<span>{Q.months}</span></div>)}
+        {rows.map((c) => (
+          <React.Fragment key={c.id}>
+            <div className="rw-pillar"><span className="dot" style={{ background: c.color }} />{c.name}</div>
+            {QUARTERS.map((Q) => {
+              const key = Q.label + "|" + c.id;
+              const r = rewards[key] || {};
+              const st = rewardState(goals, c.id, Q.q);
+              const text = String(r.text || "").trim();
+              const status = r.claimed ? "claimed" : st.earned ? "earned" : st.total ? "locked" : "none";
+              return (
+                <div className={"rw-cell rw-" + status} key={key}>
+                  {editable
+                    ? <input className="rw-input" value={r.text || ""} placeholder="A small treat…" onChange={(e) => setCell(key, { text: e.target.value })} />
+                    : <div className="rw-text">{text || <em>No reward set</em>}</div>}
+                  <div className="rw-status">
+                    {status === "claimed" ? <React.Fragment>✓ Claimed <button className="rw-undo" onClick={() => setCell(key, { claimed: false })}>Undo</button></React.Fragment>
+                      : status === "earned" ? (text ? <button className="rw-claim" onClick={() => setCell(key, { claimed: true, claimedAt: Date.now() })}>🎉 Earned — claim it</button> : "🎉 Earned")
+                      : status === "locked" ? "🔒 " + st.done + "/" + st.total + " goals done"
+                      : "No goals this quarter"}
+                  </div>
+                </div>
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ---------- Plan {year}: yearly goals broken into milestones ----------
 const QUARTER_ENDS = [3, 6, 9, 12];
 // Milestones for one planned goal: [{ month, cum, final }]. A goal with a number
@@ -946,7 +1024,7 @@ function milestoneTitle(g, ms, i) {
   return ms.final ? t : t + ": step " + (i + 1);
 }
 
-function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevReview, onAddGoals, existing }) {
+function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevReview, onAddGoals, existing, rewardsCard }) {
   const content = window.PLAN_CONTENT(year, cats);
   const answers = plan.answers || {};
   const goals = Array.isArray(plan.goals) ? plan.goals : [];
@@ -1132,7 +1210,11 @@ function PlanView({ year, cats, plan, setPlan, prevReview, prevGoals, openPrevRe
             }, recap);
           })}
         </section>
-        <section className="ww-part"><h3 className="ww-part-title">Part 3 — Staying on Track</h3>{section(content.closing, "s9", null, { 2: { text: R.s6_q0, label: "What you said to keep doing" }, name: { text: R.s6_name, label: "The change you said matters most" } })}</section>
+        <section className="ww-part" id="plan-rewards">
+          <h3 className="ww-part-title">Part 3 — Rewards: earn your treats</h3>
+          {rewardsCard}
+        </section>
+        <section className="ww-part"><h3 className="ww-part-title">Part 4 — Staying on Track</h3>{section(content.closing, "s9", null, { 2: { text: R.s6_q0, label: "What you said to keep doing" }, name: { text: R.s6_name, label: "The change you said matters most" } })}</section>
       </div>
     </React.Fragment>
   );
