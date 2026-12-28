@@ -91,6 +91,7 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .person-tab.active { border-color: transparent; color: #fff; box-shadow: var(--shadow); }
 .person-tab.active[data-p="matthew"] { background: #111827; }
 .person-tab.active[data-p="violette"] { background: #db2777; }
+.person-tab.active[data-p="della"] { background: #0d9488; }
 .person-tab .count { font-size: 12px; opacity: .7; font-weight: 600; }
 
 /* ---------- Summary ring row ---------- */

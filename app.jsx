@@ -99,13 +99,15 @@ function App({ user, onSignOut }) {
   }
 
   const [person, setPerson] = useState("matthew");
+  // People who get every tab (goals, plan, review, My Why, My Passion, Quotes, Books).
+  const fullTabs = !!(people.find((p) => p.id === person) || {}).fullTabs;
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
   const [importing, setImporting] = useState(false);
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
-  useEffect(() => { if (person !== "matthew" && section !== "12m") setSection("12m"); }, [person]);
+  useEffect(() => { if (!fullTabs && section !== "12m") setSection("12m"); }, [person]);
   const goalSection = section === "5y" ? "5y" : "12m";
   // 5-year goals are yearly → timeline is category × year (all years at once);
   // twelve-month goals are monthly → timeline is category × month (per year).
@@ -220,8 +222,8 @@ function App({ user, onSignOut }) {
   });
 
   // Year-in-review answers: retro[person][year] = { s1_q0: "...", ... }.
-  const [view12, setView12] = useState("goals"); // goals | review (Twelve Month Goals, Matthew only)
-  useEffect(() => { if (person !== "matthew") setView12("goals"); }, [person]);
+  const [view12, setView12] = useState("goals"); // goals | plan | review (Twelve Month Goals, full-tab people only)
+  useEffect(() => { if (!fullTabs) setView12("goals"); }, [person]);
   const retroAnswers = (data.retro && data.retro[person] && data.retro[person][year]) || {};
   const setRetroField = (key, value) => setData((d) => {
     const cur = d.retro || {};
@@ -288,12 +290,12 @@ function App({ user, onSignOut }) {
           )}
         </div>
         <div className="sub-row">
-          <p className="app-sub">Track your goals and Violette's — from your Year Plans.</p>
+          <p className="app-sub">Track your goals, Violette's and Della's — from your Year Plans.</p>
           <SyncBadge sync={sync} user={user} onSignOut={onSignOut} />
         </div>
       </header>
 
-      {person === "matthew" && (
+      {fullTabs && (
         <div className="subtabs">
           {SUBTABS.map((t) => (
             <button key={t.id} className={"subtab" + (section === t.id ? " active" : "")}
@@ -306,18 +308,19 @@ function App({ user, onSignOut }) {
         <WhoAmI content={window.LIFE_CONTENT} legacy={window.OS_CONTENT} answers={answers} onChange={setWhoamiField}
           name={people.find((p) => p.id === person).name} />
       ) : section === "work" ? (
-        <WhyIWork content={window.WORK_CONTENT} answers={workAnswers} onChange={setWorkField} />
+        <WhyIWork content={person === "matthew" ? window.WORK_CONTENT : genericWork()}
+          answers={workAnswers} onChange={setWorkField} />
       ) : section === "quotes" ? (
         <Quotes quotes={myQuotes} setQuotes={setMyQuotes} />
       ) : section === "books" ? (
         <Books books={myBooks} setBooks={setMyBooks} />
-      ) : section === "12m" && person === "matthew" && view12 === "plan" ? (
+      ) : section === "12m" && fullTabs && view12 === "plan" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
           <PlanView year={year} cats={cats} plan={myPlan} setPlan={setMyPlan} prevReview={prevReview}
             prevGoals={prevGoals} openPrevReview={openPrevReview} onAddGoals={importGoals} existing={mine} />
         </React.Fragment>
-      ) : section === "12m" && person === "matthew" && view12 === "review" ? (
+      ) : section === "12m" && fullTabs && view12 === "review" ? (
         <React.Fragment>
           <YearViews year={year} view={view12} setView={setView12} />
           <WhyIWork content={window.RETRO_CONTENT(year, cats)} answers={retroAnswers} onChange={setRetroField}
@@ -325,7 +328,7 @@ function App({ user, onSignOut }) {
         </React.Fragment>
       ) : (
       <React.Fragment>
-      {section === "12m" && person === "matthew" ? <YearViews year={year} view={view12} setView={setView12} /> : null}
+      {section === "12m" && fullTabs ? <YearViews year={year} view={view12} setView={setView12} /> : null}
       <div className="summary">
         <div className="stat">
           <div className="k">Completion</div>
@@ -889,6 +892,24 @@ function Quotes({ quotes, setQuotes }) {
       )}
     </div>
   );
+}
+
+// My Passion for anyone but Matthew: no completion date or summary of his, and
+// prompts that name his employer made general.
+let _genericWork = null;
+function genericWork() {
+  if (_genericWork) return _genericWork;
+  const swaps = [
+    [/Before Dynatrace:/g, "Early working years:"],
+    [/Early Dynatrace: Remember when everything was new\. What excited you, and what did you believe the company could become\?/g,
+      "A fresh start: Remember a job or role when everything was new. What excited you, and what did you believe it could become?"],
+    [/what Dynatrace stood for/g, "what a workplace stood for"],
+    [/Dynatrace/g, "your workplace"],
+  ];
+  const walk = (v) => typeof v === "string" ? swaps.reduce((t, [a, b]) => t.replace(a, b), v)
+    : Array.isArray(v) ? v.map(walk) : (v && typeof v === "object") ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+  _genericWork = { ...walk(window.WORK_CONTENT), completedOn: null, summary: null };
+  return _genericWork;
 }
 
 // ---------- Plan {year}: yearly goals broken into milestones ----------

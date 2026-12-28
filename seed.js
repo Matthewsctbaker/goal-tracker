@@ -6,8 +6,9 @@ window.SEED_YEAR = 2025;
 window.SEED_VERSION = 3;
 
 window.SEED_PEOPLE = [
-  { id: "matthew", name: "Matthew", emoji: "🧔‍♂️" },
+  { id: "matthew", name: "Matthew", emoji: "🧔‍♂️", fullTabs: true },
   { id: "violette", name: "Violette", emoji: "🌻" },
+  { id: "della", name: "Della", emoji: "🌷", fullTabs: true },
 ];
 
 window.SEED_CATEGORIES = [

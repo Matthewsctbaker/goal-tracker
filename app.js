@@ -172,6 +172,8 @@ function App({
     }));
   }
   const [person, setPerson] = useState("matthew");
+  // People who get every tab (goals, plan, review, My Why, My Passion, Quotes, Books).
+  const fullTabs = !!(people.find(p => p.id === person) || {}).fullTabs;
   const [section, setSection] = useState("12m"); // 12m | 5y | whoami (Matthew only)
   const [catFilter, setCatFilter] = useState("all");
   const [editing, setEditing] = useState(null);
@@ -179,7 +181,7 @@ function App({
 
   // Sub-tabs are Matthew-only; force the goals view for anyone else.
   useEffect(() => {
-    if (person !== "matthew" && section !== "12m") setSection("12m");
+    if (!fullTabs && section !== "12m") setSection("12m");
   }, [person]);
   const goalSection = section === "5y" ? "5y" : "12m";
   // 5-year goals are yearly → timeline is category × year (all years at once);
@@ -339,9 +341,9 @@ function App({
   });
 
   // Year-in-review answers: retro[person][year] = { s1_q0: "...", ... }.
-  const [view12, setView12] = useState("goals"); // goals | review (Twelve Month Goals, Matthew only)
+  const [view12, setView12] = useState("goals"); // goals | plan | review (Twelve Month Goals, full-tab people only)
   useEffect(() => {
-    if (person !== "matthew") setView12("goals");
+    if (!fullTabs) setView12("goals");
   }, [person]);
   const retroAnswers = data.retro && data.retro[person] && data.retro[person][year] || {};
   const setRetroField = (key, value) => setData(d => {
@@ -467,11 +469,11 @@ function App({
     className: "sub-row"
   }, /*#__PURE__*/React.createElement("p", {
     className: "app-sub"
-  }, "Track your goals and Violette's \u2014 from your Year Plans."), /*#__PURE__*/React.createElement(SyncBadge, {
+  }, "Track your goals, Violette's and Della's \u2014 from your Year Plans."), /*#__PURE__*/React.createElement(SyncBadge, {
     sync: sync,
     user: user,
     onSignOut: onSignOut
-  }))), person === "matthew" && /*#__PURE__*/React.createElement("div", {
+  }))), fullTabs && /*#__PURE__*/React.createElement("div", {
     className: "subtabs"
   }, SUBTABS.map(t => /*#__PURE__*/React.createElement("button", {
     key: t.id,
@@ -484,7 +486,7 @@ function App({
     onChange: setWhoamiField,
     name: people.find(p => p.id === person).name
   }) : section === "work" ? /*#__PURE__*/React.createElement(WhyIWork, {
-    content: window.WORK_CONTENT,
+    content: person === "matthew" ? window.WORK_CONTENT : genericWork(),
     answers: workAnswers,
     onChange: setWorkField
   }) : section === "quotes" ? /*#__PURE__*/React.createElement(Quotes, {
@@ -493,7 +495,7 @@ function App({
   }) : section === "books" ? /*#__PURE__*/React.createElement(Books, {
     books: myBooks,
     setBooks: setMyBooks
-  }) : section === "12m" && person === "matthew" && view12 === "plan" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
+  }) : section === "12m" && fullTabs && view12 === "plan" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
     year: year,
     view: view12,
     setView: setView12
@@ -507,7 +509,7 @@ function App({
     openPrevReview: openPrevReview,
     onAddGoals: importGoals,
     existing: mine
-  })) : section === "12m" && person === "matthew" && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
+  })) : section === "12m" && fullTabs && view12 === "review" ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(YearViews, {
     year: year,
     view: view12,
     setView: setView12
@@ -520,7 +522,7 @@ function App({
       goals: mine,
       cats: cats
     })
-  })) : /*#__PURE__*/React.createElement(React.Fragment, null, section === "12m" && person === "matthew" ? /*#__PURE__*/React.createElement(YearViews, {
+  })) : /*#__PURE__*/React.createElement(React.Fragment, null, section === "12m" && fullTabs ? /*#__PURE__*/React.createElement(YearViews, {
     year: year,
     view: view12,
     setView: setView12
@@ -1418,6 +1420,21 @@ function Quotes({
     className: "q-del",
     onClick: () => remove(q.id)
   }, "Delete"))))));
+}
+
+// My Passion for anyone but Matthew: no completion date or summary of his, and
+// prompts that name his employer made general.
+let _genericWork = null;
+function genericWork() {
+  if (_genericWork) return _genericWork;
+  const swaps = [[/Before Dynatrace:/g, "Early working years:"], [/Early Dynatrace: Remember when everything was new\. What excited you, and what did you believe the company could become\?/g, "A fresh start: Remember a job or role when everything was new. What excited you, and what did you believe it could become?"], [/what Dynatrace stood for/g, "what a workplace stood for"], [/Dynatrace/g, "your workplace"]];
+  const walk = v => typeof v === "string" ? swaps.reduce((t, [a, b]) => t.replace(a, b), v) : Array.isArray(v) ? v.map(walk) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+  _genericWork = {
+    ...walk(window.WORK_CONTENT),
+    completedOn: null,
+    summary: null
+  };
+  return _genericWork;
 }
 
 // ---------- Plan {year}: yearly goals broken into milestones ----------
