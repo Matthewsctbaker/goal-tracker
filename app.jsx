@@ -761,7 +761,31 @@ function YearGlance({ year, goals, cats }) {
 }
 
 function WhyIWork({ content, answers, onChange, prefix = "", top = null }) {
+  const [importing, setImporting] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [msg, setMsg] = useState("");
   if (!content) return null;
+  // Paste answers written elsewhere as JSON: { "s1_q0": "…", "s1_name": "…", "closing": "…" }.
+  const validKeys = new Set(["closing"]);
+  content.parts.forEach((part) => part.sections.forEach((s) => {
+    const id = s.id || s.n;
+    s.subs.forEach((_, i) => validKeys.add("s" + id + "_q" + i));
+    validKeys.add("s" + id + "_name");
+  }));
+  function doImport() {
+    let obj;
+    try { obj = JSON.parse(raw); } catch (e) { setMsg("That isn't valid JSON."); return; }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) { setMsg("Paste answers as { \"s1_q0\": \"…\" }."); return; }
+    const entries = Object.entries(obj).filter(([k, v]) => validKeys.has(k) && typeof v === "string" && v.trim());
+    const unknown = Object.keys(obj).filter((k) => !validKeys.has(k));
+    if (!entries.length) { setMsg("No answers matched this questionnaire."); return; }
+    const overwrite = entries.filter(([k, v]) => String(answers[prefix + k] || "").trim() && answers[prefix + k] !== v);
+    if (overwrite.length && !confirm(overwrite.length + " answer" + (overwrite.length === 1 ? " already has" : "s already have") + " different text. Replace " + (overwrite.length === 1 ? "it" : "them") + " with the imported answers?")) return;
+    entries.forEach(([k, v]) => onChange(prefix + k, v));
+    onChange(prefix + "updatedAt", Date.now());
+    setMsg("Imported " + entries.length + " answer" + (entries.length === 1 ? "" : "s") + "." + (unknown.length ? " Skipped " + unknown.length + " that didn't match a question." : ""));
+    setRaw("");
+  }
   const field = (key, placeholder) => (
     <textarea className="wa-input ww-input" value={answers[prefix + key] || ""}
       onChange={(e) => { onChange(prefix + key, e.target.value); onChange(prefix + "updatedAt", Date.now()); }}
@@ -784,6 +808,19 @@ function WhyIWork({ content, answers, onChange, prefix = "", top = null }) {
         </div>
         <p>{content.intro}</p>
         <p className="ww-howto"><strong>How to use:</strong> {content.howto}</p>
+        <div className="ww-import-row">
+          <button className="btn-import" onClick={() => { setImporting((v) => !v); setMsg(""); }}>{importing ? "Close import" : "Import answers"}</button>
+          {!importing && msg ? <span className="b-import-note">{msg}</span> : null}
+        </div>
+        {importing && (
+          <div className="b-import ww-import">
+            <textarea className="wa-input" value={raw} placeholder='{ "s1_q0": "Your answer…", "s1_name": "…" }' onChange={(e) => setRaw(e.target.value)} />
+            <div className="q-form-row">
+              <span className="b-import-note">{msg || "Paste answers as JSON. Blank answers are skipped; you'll be asked before any existing answer is replaced."}</span>
+              <button className="btn-add" disabled={!raw.trim()} onClick={() => { doImport(); }}>Import</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {content.summary ? (
@@ -1038,8 +1075,8 @@ function PlanView({ year, cats, kid, plan, setPlan, prevReview, prevGoals, openP
   const parseDraft = (t) => {
     const m = String(t || "").match(/^(.*\S)\s+(\d[\d,]*)\s+([A-Za-z]+)$/);
     if (m) return { title: m[1], target: m[2].replace(/,/g, ""), unit: m[3] };
-    const n = String(t || "").match(/\b(\d[\d,]*)\b/);
-    return { title: t || "", target: n ? n[1].replace(/,/g, "") : "", unit: "" };
+    // Otherwise leave the number in the title ("Run 5 km every week" is not 5 of something).
+    return { title: t || "", target: "", unit: "" };
   };
   const addGoal = (category, title) => setGoalsP((gs) => [...gs, { id: "p-" + Date.now() + "-" + Math.floor(Math.random() * 1e4), category, target: "", unit: "", ...parseDraft(title), draft: title || "", rhythm: "spread", start: 1, end: 12, labels: {} }]);
   const removeGoal = (id) => { if (confirm("Remove this goal from the plan? Goals already added to your " + year + " timeline stay there.")) setGoalsP((gs) => gs.filter((g) => g.id !== id)); };

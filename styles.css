@@ -582,3 +582,5 @@ body::before { filter: saturate(1.35) brightness(1.08); }
 .rw-card { min-width: 0; max-width: 100%; overflow: hidden; }
 .rw-grid { max-width: 100%; padding-bottom: 2px; }
 @media (max-width: 480px) { .person-tab { padding: 8px 12px; font-size: 14px; gap: 6px; } }
+.ww-import-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.ww-import { margin: 10px 0 0; }

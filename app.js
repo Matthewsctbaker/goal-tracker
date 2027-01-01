@@ -1260,7 +1260,42 @@ function WhyIWork({
   prefix = "",
   top = null
 }) {
+  const [importing, setImporting] = useState(false);
+  const [raw, setRaw] = useState("");
+  const [msg, setMsg] = useState("");
   if (!content) return null;
+  // Paste answers written elsewhere as JSON: { "s1_q0": "…", "s1_name": "…", "closing": "…" }.
+  const validKeys = new Set(["closing"]);
+  content.parts.forEach(part => part.sections.forEach(s => {
+    const id = s.id || s.n;
+    s.subs.forEach((_, i) => validKeys.add("s" + id + "_q" + i));
+    validKeys.add("s" + id + "_name");
+  }));
+  function doImport() {
+    let obj;
+    try {
+      obj = JSON.parse(raw);
+    } catch (e) {
+      setMsg("That isn't valid JSON.");
+      return;
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      setMsg("Paste answers as { \"s1_q0\": \"…\" }.");
+      return;
+    }
+    const entries = Object.entries(obj).filter(([k, v]) => validKeys.has(k) && typeof v === "string" && v.trim());
+    const unknown = Object.keys(obj).filter(k => !validKeys.has(k));
+    if (!entries.length) {
+      setMsg("No answers matched this questionnaire.");
+      return;
+    }
+    const overwrite = entries.filter(([k, v]) => String(answers[prefix + k] || "").trim() && answers[prefix + k] !== v);
+    if (overwrite.length && !confirm(overwrite.length + " answer" + (overwrite.length === 1 ? " already has" : "s already have") + " different text. Replace " + (overwrite.length === 1 ? "it" : "them") + " with the imported answers?")) return;
+    entries.forEach(([k, v]) => onChange(prefix + k, v));
+    onChange(prefix + "updatedAt", Date.now());
+    setMsg("Imported " + entries.length + " answer" + (entries.length === 1 ? "" : "s") + "." + (unknown.length ? " Skipped " + unknown.length + " that didn't match a question." : ""));
+    setRaw("");
+  }
   const field = (key, placeholder) => /*#__PURE__*/React.createElement("textarea", {
     className: "wa-input ww-input",
     value: answers[prefix + key] || "",
@@ -1290,7 +1325,34 @@ function WhyIWork({
     title: stamp ? "Last time you edited an answer in this questionnaire" : "The date appears the next time you edit an answer"
   }, "Last updated", /*#__PURE__*/React.createElement("strong", null, stampText))), /*#__PURE__*/React.createElement("p", null, content.intro), /*#__PURE__*/React.createElement("p", {
     className: "ww-howto"
-  }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto)), content.summary ? /*#__PURE__*/React.createElement("section", {
+  }, /*#__PURE__*/React.createElement("strong", null, "How to use:"), " ", content.howto), /*#__PURE__*/React.createElement("div", {
+    className: "ww-import-row"
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "btn-import",
+    onClick: () => {
+      setImporting(v => !v);
+      setMsg("");
+    }
+  }, importing ? "Close import" : "Import answers"), !importing && msg ? /*#__PURE__*/React.createElement("span", {
+    className: "b-import-note"
+  }, msg) : null), importing && /*#__PURE__*/React.createElement("div", {
+    className: "b-import ww-import"
+  }, /*#__PURE__*/React.createElement("textarea", {
+    className: "wa-input",
+    value: raw,
+    placeholder: "{ \"s1_q0\": \"Your answer\u2026\", \"s1_name\": \"\u2026\" }",
+    onChange: e => setRaw(e.target.value)
+  }), /*#__PURE__*/React.createElement("div", {
+    className: "q-form-row"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "b-import-note"
+  }, msg || "Paste answers as JSON. Blank answers are skipped; you'll be asked before any existing answer is replaced."), /*#__PURE__*/React.createElement("button", {
+    className: "btn-add",
+    disabled: !raw.trim(),
+    onClick: () => {
+      doImport();
+    }
+  }, "Import")))), content.summary ? /*#__PURE__*/React.createElement("section", {
     className: "ww-summary"
   }, /*#__PURE__*/React.createElement("h3", null, content.summary.title), /*#__PURE__*/React.createElement("p", {
     className: "ww-summary-intro"
@@ -1669,10 +1731,10 @@ function PlanView({
       target: m[2].replace(/,/g, ""),
       unit: m[3]
     };
-    const n = String(t || "").match(/\b(\d[\d,]*)\b/);
+    // Otherwise leave the number in the title ("Run 5 km every week" is not 5 of something).
     return {
       title: t || "",
-      target: n ? n[1].replace(/,/g, "") : "",
+      target: "",
       unit: ""
     };
   };
